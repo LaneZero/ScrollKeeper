@@ -12,7 +12,6 @@ function renderList(marks, pageKey) {
     listDiv.innerHTML = "";
     const count = marks[pageKey] ? Object.keys(marks[pageKey]).length : 0;
     document.getElementById("bookmarkCount").textContent = count;
-
     if (!marks[pageKey]) return;
 
     Object.entries(marks[pageKey])
@@ -41,6 +40,9 @@ function renderList(marks, pageKey) {
                     marks[pageKey][num].title = newTitle.substring(0, 30);
                     chrome.storage.local.set({ scrollkeeper_marks: marks }, () => {
                         renderList(marks, pageKey);
+                        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+                            chrome.tabs.sendMessage(tabs[0].id, { action: "updatePageMarkers" });
+                        });
                     });
                 }
             };
@@ -51,6 +53,9 @@ function renderList(marks, pageKey) {
                 delete marks[pageKey][num];
                 chrome.storage.local.set({ scrollkeeper_marks: marks }, () => {
                     renderList(marks, pageKey);
+                    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+                        chrome.tabs.sendMessage(tabs[0].id, { action: "updatePageMarkers" });
+                    });
                 });
             };
 

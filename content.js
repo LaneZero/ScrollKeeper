@@ -2,6 +2,7 @@
     const STORAGE_KEY = "scrollkeeper_marks";
     let lastPosition = null;
     const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
+    const titleOverlays = new Map();
 
     function isOptionKey(e) {
         return isMac ? e.altKey : e.metaKey;
@@ -32,8 +33,26 @@
         setTimeout(() => marker.remove(), 1000);
     }
 
+    /** Toggle title display near a badge */
+    function toggleTitle(badge, title) {
+        if (!title) return;
+        const id = badge.dataset.slot;
+        if (titleOverlays.has(id)) {
+            titleOverlays.get(id).remove();
+            titleOverlays.delete(id);
+        } else {
+            const overlay = document.createElement("div");
+            overlay.className = "scrollkeeper-title-overlay";
+            overlay.innerText = title;
+            overlay.style.top = (parseInt(badge.style.top) - 5) + "px";
+            badge.appendChild(overlay);
+            titleOverlays.set(id, overlay);
+        }
+    }
+
     function renderAllMarkers(pageMarks) {
         document.querySelectorAll(".scrollkeeper-badge, .scrollkeeper-line").forEach(e => e.remove());
+        titleOverlays.clear();
 
         const sortedMarks = Object.entries(pageMarks).sort((a, b) => a[1].y - b[1].y);
         let lastBadgeCenter = null;
@@ -41,9 +60,11 @@
         sortedMarks.forEach(([num, data]) => {
             const badge = document.createElement("div");
             badge.className = "scrollkeeper-badge";
+            badge.dataset.slot = num;
             badge.style.top = data.y + "px";
-            let titleText = data.title ? ` - ${data.title}` : "";
-            badge.innerHTML = `<span>${num}${titleText}</span>`;
+            badge.innerHTML = `<span>${num}</span>`;
+            badge.addEventListener("click", () => toggleTitle(badge, data.title));
+
             document.body.appendChild(badge);
 
             const badgeCenter = data.y + 12;
@@ -63,7 +84,6 @@
         if (title && title.length > 30) {
             title = title.substring(0, 30);
         }
-
         let marks = await loadMarks();
         const pageKey = getPageKey();
         if (!marks[pageKey]) marks[pageKey] = {};
@@ -84,14 +104,12 @@
             if (optKey && numKey >= 1 && numKey <= 9) {
                 e.preventDefault();
                 await saveBookmark(numKey);
-            }
-            else if (!optKey && numKey >= 1 && numKey <= 9) {
+            } else if (!optKey && numKey >= 1 && numKey <= 9) {
                 if (marks[pageKey] && marks[pageKey][numKey]) {
                     lastPosition = window.scrollY;
                     window.scrollTo({ top: marks[pageKey][numKey].y, behavior: 'smooth' });
                 }
-            }
-            else if (optKey && numKey === 0) {
+            } else if (optKey && numKey === 0) {
                 if (lastPosition !== null) {
                     window.scrollTo({ top: lastPosition, behavior: 'smooth' });
                 }
@@ -99,6 +117,7 @@
         }
     }
 
+    // Context menu save
     document.addEventListener('ScrollKeeperContextMark', async () => {
         let marks = await loadMarks();
         const pageKey = getPageKey();
@@ -114,8 +133,20 @@
         }
     });
 
+    // Listen for update from popup after deletion
+    chrome.runtime.onMessage.addListener((msg) => {
+        if (msg.action === "updatePageMarkers") {
+            const pageKey = getPageKey();
+            loadMarks().then(marks => {
+                if (marks[pageKey]) renderAllMarkers(marks[pageKey]);
+                else document.querySelectorAll(".scrollkeeper-badge, .scrollkeeper-line").forEach(e => e.remove());
+            });
+        }
+    });
+
     window.addEventListener("keydown", handleKey, true);
 
+    // Initial render
     (async () => {
         const marks = await loadMarks();
         const pageKey = getPageKey();
