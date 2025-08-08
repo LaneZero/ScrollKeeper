@@ -5,7 +5,8 @@
     const titleOverlays = new Map();
 
     function isOptionKey(e) {
-        return isMac ? e.altKey : e.metaKey;
+        // Mac: use Alt (Option) | Windows/Linux: also use Alt
+        return e.altKey;
     }
 
     function getPageKey() {
@@ -33,21 +34,32 @@
         setTimeout(() => marker.remove(), 1000);
     }
 
-    /** Toggle title display near a badge */
+    // Title toggle with proper positioning
     function toggleTitle(badge, title) {
         if (!title) return;
         const id = badge.dataset.slot;
+
+        // If title already shown → hide
         if (titleOverlays.has(id)) {
             titleOverlays.get(id).remove();
             titleOverlays.delete(id);
-        } else {
-            const overlay = document.createElement("div");
-            overlay.className = "scrollkeeper-title-overlay";
-            overlay.innerText = title;
-            overlay.style.top = (parseInt(badge.style.top) - 5) + "px";
-            badge.appendChild(overlay);
-            titleOverlays.set(id, overlay);
+            return;
         }
+
+        // Remove any other titles shown
+        for (let overlay of titleOverlays.values()) {
+            overlay.remove();
+        }
+        titleOverlays.clear();
+
+        // Create overlay
+        const overlay = document.createElement("div");
+        overlay.className = "scrollkeeper-title-overlay";
+        overlay.innerText = title;
+        overlay.style.top = "-28px"; // show above badge
+        overlay.style.left = "30px"; // slight right
+        badge.appendChild(overlay);
+        titleOverlays.set(id, overlay);
     }
 
     function renderAllMarkers(pageMarks) {
@@ -133,7 +145,7 @@
         }
     });
 
-    // Listen for update from popup after deletion
+    // Listen for page updates (delete/edit from popup)
     chrome.runtime.onMessage.addListener((msg) => {
         if (msg.action === "updatePageMarkers") {
             const pageKey = getPageKey();
