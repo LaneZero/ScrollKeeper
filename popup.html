@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>ScrollKeeper Bookmarks</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    padding: 12px;
+    min-width: 200px;
+    background: #fafafa;
+    color: #333;
+}
+h2 {
+    font-size: 16px;
+    margin-bottom: 8px;
+    color: #ff5722;
+}
+.count-display {
+    font-size: 24px;
+    font-weight: bold;
+    margin-bottom: 10px;
+}
+a {
+    display: inline-block;
+    margin-top: 8px;
+    color: #007bff;
+    text-decoration: none;
+}
+a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<h2>Current Page Bookmarks</h2>
+<div class="count-display" id="bookmarkCount">0</div>
+<a href="tutorial.html" target="_blank">📘 Tutorial</a><br>
+<a href="about.html" target="_blank">ℹ️ About Us</a>
+<script src="popup.js"></script>
+</body>
+</html>

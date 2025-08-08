@@ -1,0 +1,42 @@
+.scrollkeeper-marker {
+    position: fixed;
+    right: 10px;
+    top: 50%;
+    width: 12px;
+    height: 12px;
+    background: #ff5722;
+    border-radius: 50%;
+    box-shadow: 0 0 8px rgba(0,0,0,0.4);
+    z-index: 999999;
+    animation: fadeOut 1s ease forwards;
+}
+
+.scrollkeeper-badge {
+    position: absolute;
+    right: 20px;
+    width: 24px;
+    height: 24px;
+    background: #ff9800;
+    color: white;
+    font-weight: bold;
+    font-size: 14px;
+    border-radius: 50%;
+    text-align: center;
+    line-height: 24px;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.4);
+    z-index: 9999;
+}
+
+.scrollkeeper-line {
+    position: absolute;
+    right: 31px;
+    width: 2px;
+    background: #ff9800;
+    z-index: 9998;
+    transition: height 0.3s;
+}
+
+@keyframes fadeOut {
+    0% { opacity: 1; }
+    100% { opacity: 0; }
+}
