@@ -2,11 +2,25 @@
     const STORAGE_KEY = "scrollkeeper_marks";
     let lastPosition = null;
     const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
-    const titleOverlays = new Map();
+    let activeTitlePanel = null;
+    let activeLine = null;
 
-    function isOptionKey(e) {
-        // Mac: use Alt (Option) | Windows/Linux: also use Alt
-        return e.altKey;
+    // Detect Option key (Mac: Option for save; Windows/Linux: Meta for save)
+    function isSaveKey(e) {
+        if (isMac) {
+            return e.altKey; // Option key saves
+        } else {
+            return e.metaKey; // Windows key saves
+        }
+    }
+
+    // Detect Jump key (Mac: just number; Windows/Linux: Alt key)
+    function isJumpKey(e) {
+        if (isMac) {
+            return !e.altKey && !e.metaKey;
+        } else {
+            return e.altKey && !e.metaKey;
+        }
     }
 
     function getPageKey() {
@@ -34,37 +48,49 @@
         setTimeout(() => marker.remove(), 1000);
     }
 
-    // Title toggle with proper positioning
-    function toggleTitle(badge, title) {
-        if (!title) return;
-        const id = badge.dataset.slot;
-
-        // If title already shown → hide
-        if (titleOverlays.has(id)) {
-            titleOverlays.get(id).remove();
-            titleOverlays.delete(id);
-            return;
+    // Show title in a right sliding panel with line
+    function toggleTitlePanel(badge, data) {
+        // Hide if active
+        if (activeTitlePanel) {
+            activeTitlePanel.remove();
+            activeTitlePanel = null;
+        }
+        if (activeLine) {
+            activeLine.remove();
+            activeLine = null;
         }
 
-        // Remove any other titles shown
-        for (let overlay of titleOverlays.values()) {
-            overlay.remove();
-        }
-        titleOverlays.clear();
+        // If no title, don't show
+        if (!data.title) return;
 
-        // Create overlay
-        const overlay = document.createElement("div");
-        overlay.className = "scrollkeeper-title-overlay";
-        overlay.innerText = title;
-        overlay.style.top = "-28px"; // show above badge
-        overlay.style.left = "30px"; // slight right
-        badge.appendChild(overlay);
-        titleOverlays.set(id, overlay);
+        // Create sliding panel
+        const panel = document.createElement("div");
+        panel.className = "scrollkeeper-title-panel";
+        panel.innerText = data.title;
+        document.body.appendChild(panel);
+        activeTitlePanel = panel;
+
+        // Position line from badge to panel
+        const badgeRect = badge.getBoundingClientRect();
+        const panelRect = panel.getBoundingClientRect();
+
+        const line = document.createElement("div");
+        line.className = "scrollkeeper-title-line";
+        line.style.top = (badgeRect.top + window.scrollY + 12) + "px";
+        line.style.right = (window.innerWidth - badgeRect.left + 2) + "px";
+        line.style.width = (window.innerWidth - badgeRect.right + panel.offsetWidth) + "px";
+
+        document.body.appendChild(line);
+        activeLine = line;
+
+        // Animate panel
+        requestAnimationFrame(() => {
+            panel.classList.add("visible");
+        });
     }
 
     function renderAllMarkers(pageMarks) {
         document.querySelectorAll(".scrollkeeper-badge, .scrollkeeper-line").forEach(e => e.remove());
-        titleOverlays.clear();
 
         const sortedMarks = Object.entries(pageMarks).sort((a, b) => a[1].y - b[1].y);
         let lastBadgeCenter = null;
@@ -75,7 +101,7 @@
             badge.dataset.slot = num;
             badge.style.top = data.y + "px";
             badge.innerHTML = `<span>${num}</span>`;
-            badge.addEventListener("click", () => toggleTitle(badge, data.title));
+            badge.addEventListener("click", () => toggleTitlePanel(badge, data));
 
             document.body.appendChild(badge);
 
@@ -93,9 +119,7 @@
 
     async function saveBookmark(slot) {
         let title = prompt("Enter a title for this bookmark (optional, max 30 chars):", "");
-        if (title && title.length > 30) {
-            title = title.substring(0, 30);
-        }
+        if (title) title = title.substring(0, 30); // Prevent XSS
         let marks = await loadMarks();
         const pageKey = getPageKey();
         if (!marks[pageKey]) marks[pageKey] = {};
@@ -107,24 +131,23 @@
 
     async function handleKey(e) {
         const numKey = parseInt(e.key, 10);
-        const optKey = isOptionKey(e);
 
-        if (!isNaN(numKey) && numKey >= 0 && numKey <= 9) {
+        if (!isNaN(numKey) && numKey >= 1 && numKey <= 9) {
             let marks = await loadMarks();
             const pageKey = getPageKey();
 
-            if (optKey && numKey >= 1 && numKey <= 9) {
+            if (isSaveKey(e)) {
                 e.preventDefault();
                 await saveBookmark(numKey);
-            } else if (!optKey && numKey >= 1 && numKey <= 9) {
+            } else if (isJumpKey(e)) {
                 if (marks[pageKey] && marks[pageKey][numKey]) {
                     lastPosition = window.scrollY;
                     window.scrollTo({ top: marks[pageKey][numKey].y, behavior: 'smooth' });
                 }
-            } else if (optKey && numKey === 0) {
-                if (lastPosition !== null) {
-                    window.scrollTo({ top: lastPosition, behavior: 'smooth' });
-                }
+            }
+        } else if (!isNaN(numKey) && numKey === 0 && isSaveKey(e)) {
+            if (lastPosition !== null) {
+                window.scrollTo({ top: lastPosition, behavior: 'smooth' });
             }
         }
     }
@@ -145,7 +168,7 @@
         }
     });
 
-    // Listen for page updates (delete/edit from popup)
+    // Listen for update from popup
     chrome.runtime.onMessage.addListener((msg) => {
         if (msg.action === "updatePageMarkers") {
             const pageKey = getPageKey();

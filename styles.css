@@ -1,3 +1,4 @@
+/* Flash marker after saving a bookmark */
 .scrollkeeper-marker {
     position: fixed;
     right: 10px;
@@ -11,6 +12,7 @@
     animation: fadeOut 1s ease forwards;
 }
 
+/* Numbered bookmark badge */
 .scrollkeeper-badge {
     position: absolute;
     right: 20px;
@@ -25,8 +27,10 @@
     line-height: 24px;
     box-shadow: 0 2px 5px rgba(0,0,0,0.4);
     z-index: 9999;
+    cursor: pointer;
 }
 
+/* Vertical connection line between badges */
 .scrollkeeper-line {
     position: absolute;
     right: 31px;
@@ -35,21 +39,37 @@
     z-index: 9998;
     transition: height 0.3s;
 }
-.scrollkeeper-title-overlay {
-    position: absolute;
-    background: rgba(255, 152, 0, 0.95);
-    color: white;
-    padding: 3px 6px;
-    border-radius: 4px;
-    font-size: 12px;
-    max-width: 140px;
+
+/* Sliding title panel on badge click */
+.scrollkeeper-title-panel {
+    position: fixed;
+    top: 50%;
+    right: -250px; /* Hidden off-screen */
+    transform: translateY(-50%);
+    background: #1565c0; /* Blue background for clarity */
+    color: white; /* White text for contrast */
+    padding: 8px 16px;
+    border-radius: 4px 0 0 4px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    font-size: 14px;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    box-shadow: 0 2px 5px rgba(0,0,0,0.4);
+    transition: right 0.3s ease;
+    z-index: 999999;
+}
+.scrollkeeper-title-panel.visible {
+    right: 0; /* Slide into view */
 }
 
+/* Horizontal link line from badge to title panel */
+.scrollkeeper-title-line {
+    position: absolute;
+    height: 2px;
+    background: #1565c0; /* Match panel color */
+    z-index: 999998;
+}
+
+/* Fade-out animation for save marker */
 @keyframes fadeOut {
-    0% { opacity: 1; }
+    0%   { opacity: 1; }
     100% { opacity: 0; }
 }
