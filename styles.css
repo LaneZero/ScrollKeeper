@@ -42,12 +42,10 @@
 
 /* Sliding title panel on badge click */
 .scrollkeeper-title-panel {
-    position: fixed;
-    top: 50%;
-    right: -250px; /* Hidden off-screen */
-    transform: translateY(-50%);
-    background: #1565c0; /* Blue background for clarity */
-    color: white; /* White text for contrast */
+    position: absolute;
+    right: -250px; /* hidden off screen */
+    background: #1565c0;
+    color: white;
     padding: 8px 16px;
     border-radius: 4px 0 0 4px;
     box-shadow: 0 2px 6px rgba(0,0,0,0.3);
@@ -57,14 +55,12 @@
     z-index: 999999;
 }
 .scrollkeeper-title-panel.visible {
-    right: 0; /* Slide into view */
+    right: 0;
 }
-
-/* Horizontal link line from badge to title panel */
 .scrollkeeper-title-line {
     position: absolute;
     height: 2px;
-    background: #1565c0; /* Match panel color */
+    background: #1565c0;
     z-index: 999998;
 }
 

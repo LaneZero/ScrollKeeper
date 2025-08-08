@@ -4,23 +4,14 @@
     const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
     let activeTitlePanel = null;
     let activeLine = null;
+    let activeSlot = null;
 
-    // Detect Option key (Mac: Option for save; Windows/Linux: Meta for save)
     function isSaveKey(e) {
-        if (isMac) {
-            return e.altKey; // Option key saves
-        } else {
-            return e.metaKey; // Windows key saves
-        }
+        return isMac ? e.altKey : e.metaKey; // Mac: Option, Windows: Win key
     }
 
-    // Detect Jump key (Mac: just number; Windows/Linux: Alt key)
     function isJumpKey(e) {
-        if (isMac) {
-            return !e.altKey && !e.metaKey;
-        } else {
-            return e.altKey && !e.metaKey;
-        }
+        return isMac ? (!e.altKey && !e.metaKey) : (e.altKey && !e.metaKey); // Mac: Plain number, Win: Alt+number
     }
 
     function getPageKey() {
@@ -48,9 +39,7 @@
         setTimeout(() => marker.remove(), 1000);
     }
 
-    // Show title in a right sliding panel with line
-    function toggleTitlePanel(badge, data) {
-        // Hide if active
+    function hideTitlePanel() {
         if (activeTitlePanel) {
             activeTitlePanel.remove();
             activeTitlePanel = null;
@@ -59,31 +48,41 @@
             activeLine.remove();
             activeLine = null;
         }
+        activeSlot = null;
+    }
 
-        // If no title, don't show
+    function toggleTitlePanel(badge, data, slot) {
+        // If same slot is active → hide
+        if (activeSlot === slot) {
+            hideTitlePanel();
+            return;
+        }
+        hideTitlePanel();
         if (!data.title) return;
 
-        // Create sliding panel
+        // Get badge position
+        const badgeRect = badge.getBoundingClientRect();
+        const topPos = badgeRect.top + window.scrollY;
+
+        // Create title panel aligned with badge
         const panel = document.createElement("div");
         panel.className = "scrollkeeper-title-panel";
+        panel.style.top = (topPos - 12) + "px"; // align vertically with badge
         panel.innerText = data.title;
         document.body.appendChild(panel);
         activeTitlePanel = panel;
+        activeSlot = slot;
 
-        // Position line from badge to panel
-        const badgeRect = badge.getBoundingClientRect();
-        const panelRect = panel.getBoundingClientRect();
-
+        // Create horizontal line from badge to panel
         const line = document.createElement("div");
         line.className = "scrollkeeper-title-line";
-        line.style.top = (badgeRect.top + window.scrollY + 12) + "px";
-        line.style.right = (window.innerWidth - badgeRect.left + 2) + "px";
-        line.style.width = (window.innerWidth - badgeRect.right + panel.offsetWidth) + "px";
-
+        line.style.top = (topPos + 12) + "px"; // vertically center line with badge
+        line.style.left = (badgeRect.right + window.scrollX) + "px"; // start at badge
+        line.style.width = (window.innerWidth - badgeRect.right) + "px"; // extend to right edge
         document.body.appendChild(line);
         activeLine = line;
 
-        // Animate panel
+        // Animate panel slide
         requestAnimationFrame(() => {
             panel.classList.add("visible");
         });
@@ -91,6 +90,7 @@
 
     function renderAllMarkers(pageMarks) {
         document.querySelectorAll(".scrollkeeper-badge, .scrollkeeper-line").forEach(e => e.remove());
+        hideTitlePanel();
 
         const sortedMarks = Object.entries(pageMarks).sort((a, b) => a[1].y - b[1].y);
         let lastBadgeCenter = null;
@@ -101,7 +101,7 @@
             badge.dataset.slot = num;
             badge.style.top = data.y + "px";
             badge.innerHTML = `<span>${num}</span>`;
-            badge.addEventListener("click", () => toggleTitlePanel(badge, data));
+            badge.addEventListener("click", () => toggleTitlePanel(badge, data, num));
 
             document.body.appendChild(badge);
 
@@ -119,7 +119,7 @@
 
     async function saveBookmark(slot) {
         let title = prompt("Enter a title for this bookmark (optional, max 30 chars):", "");
-        if (title) title = title.substring(0, 30); // Prevent XSS
+        if (title) title = title.substring(0, 30);
         let marks = await loadMarks();
         const pageKey = getPageKey();
         if (!marks[pageKey]) marks[pageKey] = {};
@@ -131,11 +131,10 @@
 
     async function handleKey(e) {
         const numKey = parseInt(e.key, 10);
+        let marks = await loadMarks();
+        const pageKey = getPageKey();
 
         if (!isNaN(numKey) && numKey >= 1 && numKey <= 9) {
-            let marks = await loadMarks();
-            const pageKey = getPageKey();
-
             if (isSaveKey(e)) {
                 e.preventDefault();
                 await saveBookmark(numKey);
@@ -145,22 +144,19 @@
                     window.scrollTo({ top: marks[pageKey][numKey].y, behavior: 'smooth' });
                 }
             }
-        } else if (!isNaN(numKey) && numKey === 0 && isSaveKey(e)) {
+        } else if (numKey === 0 && isSaveKey(e)) {
             if (lastPosition !== null) {
                 window.scrollTo({ top: lastPosition, behavior: 'smooth' });
             }
         }
     }
 
-    // Context menu save
     document.addEventListener('ScrollKeeperContextMark', async () => {
         let marks = await loadMarks();
         const pageKey = getPageKey();
         if (!marks[pageKey]) marks[pageKey] = {};
-
         let slot = 1;
         while (slot <= 9 && marks[pageKey][slot] !== undefined) slot++;
-
         if (slot <= 9) {
             await saveBookmark(slot);
         } else {
@@ -168,11 +164,14 @@
         }
     });
 
-    // Listen for update from popup
+    // Handle delete/update from popup menu
     chrome.runtime.onMessage.addListener((msg) => {
         if (msg.action === "updatePageMarkers") {
             const pageKey = getPageKey();
             loadMarks().then(marks => {
+                if (!marks[pageKey] || !marks[pageKey][activeSlot]) {
+                    hideTitlePanel(); // If the active slot was deleted
+                }
                 if (marks[pageKey]) renderAllMarkers(marks[pageKey]);
                 else document.querySelectorAll(".scrollkeeper-badge, .scrollkeeper-line").forEach(e => e.remove());
             });
@@ -181,7 +180,6 @@
 
     window.addEventListener("keydown", handleKey, true);
 
-    // Initial render
     (async () => {
         const marks = await loadMarks();
         const pageKey = getPageKey();
