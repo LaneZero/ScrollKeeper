@@ -7,7 +7,7 @@
 body {
     font-family: Arial, sans-serif;
     padding: 12px;
-    min-width: 200px;
+    min-width: 260px;
     background: #fafafa;
     color: #333;
 }
@@ -17,9 +17,22 @@ h2 {
     color: #ff5722;
 }
 .count-display {
-    font-size: 24px;
-    font-weight: bold;
+    font-size: 18px;
     margin-bottom: 10px;
+}
+.bookmark-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px;
+    border-bottom: 1px solid #ddd;
+}
+.bookmark-text { cursor: pointer; flex-grow: 1; }
+button {
+    border: none;
+    background: none;
+    cursor: pointer;
+    font-size: 14px;
 }
 a {
     display: inline-block;
@@ -31,8 +44,9 @@ a:hover { text-decoration: underline; }
 </style>
 </head>
 <body>
-<h2>Current Page Bookmarks</h2>
+<h2>Bookmarks</h2>
 <div class="count-display" id="bookmarkCount">0</div>
+<div id="bookmarkList"></div>
 <a href="tutorial.html" target="_blank">📘 Tutorial</a><br>
 <a href="about.html" target="_blank">ℹ️ About Us</a>
 <script src="popup.js"></script>

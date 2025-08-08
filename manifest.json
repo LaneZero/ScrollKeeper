@@ -1,6 +1,6 @@
 {
   "name": "ScrollKeeper",
-  "description": "Save and jump to scroll positions with hotkeys, right-click, and visual markers connected by smooth lines.",
+  "description": "Save and jump to scroll positions with hotkeys, titles, and a visual list of bookmarks in the popup.",
   "version": "1.0",
   "manifest_version": 3,
   "permissions": [

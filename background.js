@@ -1,14 +1,12 @@
 chrome.runtime.onInstalled.addListener(() => {
-    console.log("ScrollKeeper installed.");
+    console.log("ScrollKeeper v1.3 installed.");
 
-    // Right-click on page → Mark scroll position
     chrome.contextMenus.create({
         id: "markScroll",
         title: "Mark this scroll position",
         contexts: ["page"]
     });
 
-    // Right-click on extension icon → About
     chrome.contextMenus.create({
         id: "devInfo",
         title: "About ScrollKeeper",
@@ -24,8 +22,7 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
                 document.dispatchEvent(new CustomEvent('ScrollKeeperContextMark'));
             }
         });
-    }
-    else if (info.menuItemId === "devInfo") {
+    } else if (info.menuItemId === "devInfo") {
         chrome.tabs.create({
             url: chrome.runtime.getURL("about.html")
         });

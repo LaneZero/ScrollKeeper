@@ -35,17 +35,18 @@
     function renderAllMarkers(pageMarks) {
         document.querySelectorAll(".scrollkeeper-badge, .scrollkeeper-line").forEach(e => e.remove());
 
-        const sortedMarks = Object.entries(pageMarks).sort((a, b) => a[1] - b[1]);
+        const sortedMarks = Object.entries(pageMarks).sort((a, b) => a[1].y - b[1].y);
         let lastBadgeCenter = null;
 
-        sortedMarks.forEach(([num, yPos]) => {
+        sortedMarks.forEach(([num, data]) => {
             const badge = document.createElement("div");
             badge.className = "scrollkeeper-badge";
-            badge.style.top = yPos + "px";
-            badge.innerHTML = `<span>${num}</span>`;
+            badge.style.top = data.y + "px";
+            let titleText = data.title ? ` - ${data.title}` : "";
+            badge.innerHTML = `<span>${num}${titleText}</span>`;
             document.body.appendChild(badge);
 
-            const badgeCenter = yPos + 12; // half badge height
+            const badgeCenter = data.y + 12;
             if (lastBadgeCenter !== null) {
                 const line = document.createElement("div");
                 line.className = "scrollkeeper-line";
@@ -55,6 +56,21 @@
             }
             lastBadgeCenter = badgeCenter;
         });
+    }
+
+    async function saveBookmark(slot) {
+        let title = prompt("Enter a title for this bookmark (optional, max 30 chars):", "");
+        if (title && title.length > 30) {
+            title = title.substring(0, 30);
+        }
+
+        let marks = await loadMarks();
+        const pageKey = getPageKey();
+        if (!marks[pageKey]) marks[pageKey] = {};
+        marks[pageKey][slot] = { y: window.scrollY, title: title || "" };
+        await saveMarks(marks);
+        renderAllMarkers(marks[pageKey]);
+        showMarker();
     }
 
     async function handleKey(e) {
@@ -67,16 +83,12 @@
 
             if (optKey && numKey >= 1 && numKey <= 9) {
                 e.preventDefault();
-                if (!marks[pageKey]) marks[pageKey] = {};
-                marks[pageKey][numKey] = window.scrollY;
-                await saveMarks(marks);
-                renderAllMarkers(marks[pageKey]);
-                showMarker();
+                await saveBookmark(numKey);
             }
             else if (!optKey && numKey >= 1 && numKey <= 9) {
-                if (marks[pageKey] && marks[pageKey][numKey] !== undefined) {
+                if (marks[pageKey] && marks[pageKey][numKey]) {
                     lastPosition = window.scrollY;
-                    window.scrollTo({ top: marks[pageKey][numKey], behavior: 'smooth' });
+                    window.scrollTo({ top: marks[pageKey][numKey].y, behavior: 'smooth' });
                 }
             }
             else if (optKey && numKey === 0) {
@@ -96,10 +108,7 @@
         while (slot <= 9 && marks[pageKey][slot] !== undefined) slot++;
 
         if (slot <= 9) {
-            marks[pageKey][slot] = window.scrollY;
-            await saveMarks(marks);
-            renderAllMarkers(marks[pageKey]);
-            showMarker();
+            await saveBookmark(slot);
         } else {
             alert("Max 9 marks per page reached.");
         }
