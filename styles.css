@@ -1,71 +1,228 @@
-/* Flash marker after saving a bookmark */
+/* Flash marker when saving a bookmark */
 .scrollkeeper-marker {
     position: fixed;
-    right: 10px;
+    right: 20px;
     top: 50%;
-    width: 12px;
-    height: 12px;
-    background: #ff5722;
+    width: 16px;
+    height: 16px;
+    background: #00e676;
     border-radius: 50%;
-    box-shadow: 0 0 8px rgba(0,0,0,0.4);
+    box-shadow: 
+        0 0 15px rgba(0, 230, 118, 0.8),
+        0 2px 8px rgba(0,0,0,0.3);
     z-index: 999999;
-    animation: fadeOut 1s ease forwards;
+    animation: markerPulse 1.5s ease forwards;
+    border: 2px solid rgba(255, 255, 255, 0.9);
 }
 
-/* Numbered bookmark badge */
+/* Modern numbered bookmark badge */
 .scrollkeeper-badge {
     position: absolute;
-    right: 20px;
-    width: 24px;
-    height: 24px;
-    background: #ff9800;
+    width: 36px;
+    height: 36px;
+    background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
     color: white;
-    font-weight: bold;
-    font-size: 14px;
-    border-radius: 50%;
+    font-weight: 600;
+    font-size: 16px;
+    border-radius: 18px;
     text-align: center;
-    line-height: 24px;
-    box-shadow: 0 2px 5px rgba(0,0,0,0.4);
+    line-height: 36px;
+    box-shadow: 
+        0 4px 12px rgba(99, 102, 241, 0.3),
+        0 2px 4px rgba(0,0,0,0.2);
     z-index: 9999;
     cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    border: 2px solid rgba(255, 255, 255, 0.15);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
-/* Vertical connection line between badges */
+.scrollkeeper-badge:hover {
+    transform: scale(1.1);
+    box-shadow: 
+        0 6px 20px rgba(99, 102, 241, 0.4),
+        0 4px 8px rgba(0,0,0,0.3);
+    background: linear-gradient(135deg, #7c3aed 0%, #a855f7 100%);
+}
+
+.scrollkeeper-badge:active {
+    transform: scale(0.95);
+}
+
+.badge-number {
+    text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+    display: block;
+}
+
+/* Precise centered connection line between badges */
 .scrollkeeper-line {
     position: absolute;
-    right: 31px;
     width: 2px;
-    background: #ff9800;
+    background: linear-gradient(to bottom, 
+        #6366f1 0%, 
+        #8b5cf6 50%, 
+        #6366f1 100%);
     z-index: 9998;
-    transition: height 0.3s;
+    transition: all 0.3s ease;
+    border-radius: 1px;
+    opacity: 0.8;
 }
 
-/* Sliding title panel on badge click */
-.scrollkeeper-title-panel {
+/* Distinguished title bubble with contrasting colors */
+.scrollkeeper-inline-title {
     position: absolute;
-    right: -250px; /* hidden off screen */
-    background: #1565c0;
+    background: linear-gradient(135deg, #f59e0b 0%, #f97316 100%);
     color: white;
-    padding: 8px 16px;
-    border-radius: 4px 0 0 4px;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.3);
-    font-size: 14px;
+    padding: 8px 14px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 500;
     white-space: nowrap;
-    transition: right 0.3s ease;
+    box-shadow: 
+        0 4px 12px rgba(245, 158, 11, 0.3),
+        0 2px 4px rgba(0,0,0,0.2);
     z-index: 999999;
-}
-.scrollkeeper-title-panel.visible {
-    right: 0;
-}
-.scrollkeeper-title-line {
-    position: absolute;
-    height: 2px;
-    background: #1565c0;
-    z-index: 999998;
+    border: 2px solid rgba(255, 255, 255, 0.15);
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    max-width: 200px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transform: translateX(-100%);
 }
 
-/* Fade-out animation for save marker */
-@keyframes fadeOut {
-    0%   { opacity: 1; }
-    100% { opacity: 0; }
+/* Different style for globally visible titles */
+.scrollkeeper-inline-title.scrollkeeper-title-visible {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    box-shadow: 
+        0 4px 12px rgba(16, 185, 129, 0.3),
+        0 2px 4px rgba(0,0,0,0.2);
+    border: 2px solid rgba(255, 255, 255, 0.15);
+}
+
+.scrollkeeper-inline-title:hover {
+    transform: translateX(-100%) scale(1.05);
+    box-shadow: 
+        0 6px 16px rgba(245, 158, 11, 0.4),
+        0 4px 8px rgba(0,0,0,0.3);
+}
+
+.scrollkeeper-inline-title.scrollkeeper-title-visible:hover {
+    box-shadow: 
+        0 6px 16px rgba(16, 185, 129, 0.4),
+        0 4px 8px rgba(0,0,0,0.3);
+}
+
+/* Clean feedback message for title toggle */
+.scrollkeeper-feedback {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+    color: white;
+    padding: 12px 20px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 500;
+    z-index: 999999;
+    box-shadow: 
+        0 4px 12px rgba(99, 102, 241, 0.3),
+        0 2px 4px rgba(0,0,0,0.2);
+    animation: feedbackSlide 2s ease forwards;
+    border: 2px solid rgba(255, 255, 255, 0.15);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* Smooth animations */
+@keyframes markerPulse {
+    0% { 
+        opacity: 1; 
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.3);
+        box-shadow: 
+            0 0 25px rgba(0, 230, 118, 1),
+            0 4px 12px rgba(0,0,0,0.4);
+    }
+    100% { 
+        opacity: 0; 
+        transform: scale(0.7);
+    }
+}
+
+@keyframes feedbackSlide {
+    0% {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+    10% {
+        transform: translateX(0);
+        opacity: 1;
+    }
+    90% {
+        transform: translateX(0);
+        opacity: 1;
+    }
+    100% {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+    .scrollkeeper-badge {
+        width: 32px;
+        height: 32px;
+        line-height: 32px;
+        font-size: 14px;
+        border-radius: 16px;
+    }
+    
+    .scrollkeeper-inline-title {
+        font-size: 12px;
+        padding: 6px 12px;
+        max-width: 150px;
+        border-radius: 16px;
+    }
+    
+    .scrollkeeper-feedback {
+        font-size: 13px;
+        padding: 10px 16px;
+    }
+}
+
+/* High contrast mode support */
+@media (prefers-contrast: high) {
+    .scrollkeeper-badge {
+        border: 3px solid #000;
+        background: #6366f1;
+    }
+    
+    .scrollkeeper-inline-title {
+        border: 3px solid #000;
+        background: #f59e0b;
+        color: #000;
+    }
+    
+    .scrollkeeper-line {
+        background: #6366f1;
+        width: 3px;
+    }
+}
+
+/* Dark theme compatibility */
+@media (prefers-color-scheme: dark) {
+    .scrollkeeper-badge {
+        box-shadow: 
+            0 4px 12px rgba(99, 102, 241, 0.5),
+            0 2px 4px rgba(0,0,0,0.6);
+    }
+    
+    .scrollkeeper-inline-title {
+        box-shadow: 
+            0 4px 12px rgba(245, 158, 11, 0.5),
+            0 2px 4px rgba(0,0,0,0.6);
+    }
 }

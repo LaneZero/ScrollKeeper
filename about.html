@@ -1,41 +1,77 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <title>About ScrollKeeper</title>
 <style>
-body {
-    font-family: 'Segoe UI', Roboto, sans-serif;
-    padding: 20px;
-    background: linear-gradient(135deg, #fff3e0, #ffe0b2);
-    color: #333;
-}
-h1 {
-    color: #ff5722;
-}
-.card {
-    background: white;
-    padding: 15px;
-    border-radius: 10px;
-    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
-}
-a {
-    color: #ff5722;
-    text-decoration: none;
-}
-a:hover {
-    text-decoration: underline;
-}
+    body {
+        font-family: 'Segoe UI', Roboto, sans-serif;
+        padding: 20px;
+        background: linear-gradient(135deg, #121212, #1e1e1e);
+        color: #f0f0f0;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+    }
+
+    .card {
+        background: rgba(30, 30, 30, 0.95);
+        padding: 20px 25px;
+        border-radius: 15px;
+        box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+        max-width: 500px;
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+        backdrop-filter: blur(6px);
+    }
+
+    .card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 12px 25px rgba(0,0,0,0.7);
+    }
+
+    h1 {
+        color: #ff9800;
+        font-size: 2rem;
+        margin-bottom: 10px;
+        text-align: center;
+        text-shadow: 0 2px 5px rgba(0,0,0,0.6);
+    }
+
+    p {
+        line-height: 1.6;
+        font-size: 1rem;
+        margin-bottom: 10px;
+    }
+
+    a {
+        color: #ff9800;
+        text-decoration: none;
+        font-weight: bold;
+        transition: color 0.3s ease, text-shadow 0.3s ease;
+    }
+
+    a:hover {
+        color: #ffd54f;
+        text-shadow: 0 0 5px #ff9800;
+    }
+
+    strong {
+        color: #ffd54f;
+    }
+
+    em {
+        color: #bdbdbd;
+    }
 </style>
 </head>
 <body>
-<div class="card">
-    <h1>ScrollKeeper</h1>
-    <p><strong>Developer:</strong> Lin Zero</p>
-    <p><strong>GitHub:</strong> <a href="https://github.com/yourusername/scrollkeeper" target="_blank">Visit Project</a></p>
-    <p><em>ScrollKeeper</em> lets you save and jump to scroll positions using hotkeys or right‑click, with visual numbered markers connected by smooth lines.</p>
-      <p><em>ScrollKeeper v1.3</em> lets you save and jump to scroll positions with numbers and optional titles, see them in a popup list, edit or delete them, and view them visually on the page connected by smooth lines.</p>
-
-</div>
+    <div class="card">
+        <h1>ScrollKeeper</h1>
+        <p><strong>Developer:</strong> LaneZero</p>
+        <p><strong>GitHub:</strong> <a href="https://github.com/LaneZero/ScrollKeeper" target="_blank">Visit Project</a></p>
+        <p><em>ScrollKeeper</em> lets you save and jump to scroll positions using hotkeys or right-click, with visual numbered markers connected by smooth lines.</p>
+        <p><em>ScrollKeeper v1.0.1</em> lets you save and jump to scroll positions with numbers and optional titles, see them in a popup list, edit or delete them, and view them visually on the page connected by smooth lines.</p>
+    </div>
 </body>
 </html>

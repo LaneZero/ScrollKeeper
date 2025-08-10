@@ -1,54 +1,100 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <title>ScrollKeeper Bookmarks</title>
 <style>
-body {
-    font-family: Arial, sans-serif;
-    padding: 12px;
-    min-width: 260px;
-    background: #fafafa;
-    color: #333;
-}
-h2 {
-    font-size: 16px;
-    margin-bottom: 8px;
-    color: #ff5722;
-}
-.count-display {
-    font-size: 18px;
-    margin-bottom: 10px;
-}
-.bookmark-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 4px;
-    border-bottom: 1px solid #ddd;
-}
-.bookmark-text { cursor: pointer; flex-grow: 1; }
-button {
-    border: none;
-    background: none;
-    cursor: pointer;
-    font-size: 14px;
-}
-a {
-    display: inline-block;
-    margin-top: 8px;
-    color: #007bff;
-    text-decoration: none;
-}
-a:hover { text-decoration: underline; }
+    body {
+        font-family: 'Segoe UI', Arial, sans-serif;
+        padding: 12px;
+        min-width: 260px;
+        background: linear-gradient(135deg, #121212, #1e1e1e);
+        color: #f0f0f0;
+    }
+
+    h2 {
+        font-size: 16px;
+        margin-bottom: 8px;
+        color: #ff9800;
+        text-align: center;
+        text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+    }
+
+    .count-display {
+        font-size: 18px;
+        margin-bottom: 12px;
+        text-align: center;
+        color: #ffd54f;
+    }
+
+    .bookmark-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 6px 8px;
+        margin-bottom: 4px;
+        background: rgba(40, 40, 40, 0.9);
+        border-radius: 6px;
+        transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .bookmark-item:hover {
+        transform: translateX(4px);
+        background: rgba(60, 60, 60, 0.95);
+    }
+
+    .bookmark-text {
+        cursor: pointer;
+        flex-grow: 1;
+        color: #f0f0f0;
+        font-size: 14px;
+    }
+
+    button {
+        border: none;
+        background: none;
+        cursor: pointer;
+        font-size: 14px;
+        color: #ff9800;
+        transition: color 0.2s ease;
+    }
+
+    button:hover {
+        color: #ffd54f;
+    }
+
+    a {
+        display: inline-block;
+        margin-top: 8px;
+        color: #ff9800;
+        text-decoration: none;
+        transition: color 0.2s ease, text-shadow 0.2s ease;
+    }
+
+    a:hover {
+        color: #ffd54f;
+        text-shadow: 0 0 5px #ff9800;
+    }
+
+    /* Divider line for links */
+    .links {
+        margin-top: 12px;
+        border-top: 1px solid rgba(255, 255, 255, 0.1);
+        padding-top: 8px;
+        text-align: center;
+    }
 </style>
 </head>
 <body>
-<h2>Bookmarks</h2>
-<div class="count-display" id="bookmarkCount">0</div>
-<div id="bookmarkList"></div>
-<a href="tutorial.html" target="_blank">📘 Tutorial</a><br>
-<a href="about.html" target="_blank">ℹ️ About Us</a>
-<script src="popup.js"></script>
+    <h2>Bookmarks</h2>
+    <div class="count-display" id="bookmarkCount">0</div>
+    <div id="bookmarkList"></div>
+
+    <div class="links">
+        <a href="tutorial.html" target="_blank">📘 Tutorial</a><br>
+        <a href="about.html" target="_blank">ℹ️ About Us</a>
+    </div>
+
+    <script src="popup.js"></script>
 </body>
 </html>

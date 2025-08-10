@@ -1,8 +1,10 @@
 {
-  "name": "ScrollKeeper",
+  "name": "ScrollKeeper for browsers",
   "description": "Save and jump to scroll positions with hotkeys, titles, and a visual list of bookmarks in the popup.",
   "version": "1.0",
   "manifest_version": 3,
+  "short_name": "ScrollKeeper",
+  "author": "LaneZero",
   "permissions": [
     "activeTab",
     "storage",

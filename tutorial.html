@@ -1,38 +1,101 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <title>ScrollKeeper Tutorial</title>
 <style>
-body { font-family: Arial, sans-serif; padding: 20px; }
-h1 { color: #ff5722; }
-h2 { margin-top: 20px; }
-ul { margin-left: 20px; }
+    body {
+        font-family: 'Segoe UI', Arial, sans-serif;
+        padding: 20px;
+        background: linear-gradient(135deg, #121212, #1f1f1f);
+        color: #f0f0f0;
+        line-height: 1.6;
+        max-width: 900px;
+        margin: auto;
+    }
+
+    h1 {
+        color: #ff9800;
+        text-align: center;
+        margin-bottom: 30px;
+        text-shadow: 0 2px 5px rgba(0,0,0,0.6);
+    }
+
+    h2 {
+        margin-top: 30px;
+        color: #ffd54f;
+        border-bottom: 2px solid rgba(255, 152, 0, 0.4);
+        padding-bottom: 5px;
+    }
+
+    ul {
+        margin-left: 20px;
+        padding-left: 20px;
+        border-left: 2px solid rgba(255, 152, 0, 0.3);
+    }
+
+    li {
+        margin-bottom: 10px;
+        transition: transform 0.2s ease, color 0.2s ease;
+    }
+
+    li:hover {
+        transform: translateX(5px);
+        color: #ff9800;
+    }
+
+    strong {
+        color: #ffd54f;
+    }
+
+    /* کارت‌نمایی بخش‌ها */
+    section {
+        background: rgba(40, 40, 40, 0.9);
+        padding: 15px 20px;
+        margin-top: 15px;
+        border-radius: 12px;
+        box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    section:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 8px 20px rgba(0,0,0,0.6);
+    }
 </style>
 </head>
 <body>
+
 <h1>How to Use ScrollKeeper</h1>
+
+<section>
 <h2>Hotkeys</h2>
 <ul>
 <li><strong>Mac:</strong> Option + 1–9 to save position; 1–9 to jump; Option+0 to go back.</li>
-<li><strong>Windows/Linux:</strong> Windows key + 1–9 to save; 1–9 to jump; Windows+0 to go back.</li>
+<li><strong>Windows/Linux:</strong> Ctrl+Alt + 1–9 to save; 1–9 to jump; Windows+0 to go back.</li>
 <li>When saving a bookmark, you can now add an optional title (up to 30 characters).</li>
 <li>Titles are shown next to the bookmark numbers on the page and in the popup menu.</li>
 <li>In the popup, click a bookmark to jump to it, ✏ to edit the title, 🗑 to delete.</li>
 </ul>
+</section>
 
+<section>
 <h2>Right-Click Menu</h2>
 <ul>
 <li>Right-click on a page → “Mark this scroll position” to save in the next free slot.</li>
 <li>Right-click the extension icon → “About ScrollKeeper”.</li>
 </ul>
+</section>
 
+<section>
 <h2>Visuals</h2>
 <ul>
 <li>Saved marks are shown as numbered badges connected by smooth lines.</li>
 <li>A temporary flash marker appears when saving.</li>
 </ul>
+</section>
 
+<section>
 <h2>Limitations</h2>
 <ul>
 <li>Maximum 9 marks per page.</li>
@@ -40,5 +103,7 @@ ul { margin-left: 20px; }
 <li>Shortcut keys may conflict with site hotkeys.</li>
 <li>No effect on non-scrollable pages.</li>
 </ul>
+</section>
+
 </body>
 </html>
