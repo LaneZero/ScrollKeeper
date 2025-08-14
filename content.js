@@ -1,10 +1,12 @@
 (() => {
     const STORAGE_KEY = "scrollkeeper_marks";
+    const VISIBILITY_KEY = "scrollkeeper_visible"; // CHANGE: New key for visibility state
     let lastScrollPosition = null;
     const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
     let activeTitle = null;
     let activeSlot = null;
     let titlesVisibleGlobally = false;
+    let bookmarksVisible = true; // CHANGE: Default to visible
 
     /**
      * Check if the current key combination is for saving bookmarks
@@ -114,6 +116,22 @@
         });
     }
 
+    // CHANGE: Function to load visibility state
+    async function loadVisibility() {
+        return new Promise(resolve => {
+            chrome.storage.local.get([VISIBILITY_KEY], result => {
+                resolve(result[VISIBILITY_KEY] !== undefined ? result[VISIBILITY_KEY] : true); // Default true
+            });
+        });
+    }
+
+    // CHANGE: Function to save visibility state
+    async function saveVisibility(visible) {
+        return new Promise(resolve => {
+            chrome.storage.local.set({ [VISIBILITY_KEY]: visible }, resolve);
+        });
+    }
+
     /**
      * Show visual feedback when saving a bookmark
      */
@@ -181,6 +199,9 @@
         // Remove existing markers and titles
         document.querySelectorAll(".scrollkeeper-badge, .scrollkeeper-line, .scrollkeeper-inline-title, .scrollkeeper-marker").forEach(e => e.remove());
         hideActiveTitle();
+
+        // CHANGE: If bookmarks are hidden, don't render anything
+        if (!bookmarksVisible) return;
 
         // Sort bookmarks by their percentage (which represents scrollbar position)
         const sortedMarks = Object.entries(pageMarks).sort((a, b) => (a[1].percentage || 0) - (b[1].percentage || 0));
@@ -279,6 +300,27 @@
         const marks = await loadMarks();
         const pageKey = getPageKey();
 
+        // CHANGE: Toggle bookmarks visibility - Cross-platform: Mac: Command + Option + V, Windows/Linux: Ctrl + Alt + V
+        const isVisibilityToggle = (isMac ? e.metaKey && e.altKey : e.ctrlKey && e.altKey) && e.key.toLowerCase() === "v";
+        if (isVisibilityToggle) {
+            e.preventDefault();
+            e.stopPropagation();
+            bookmarksVisible = !bookmarksVisible;
+            await saveVisibility(bookmarksVisible); // Save to storage
+            
+            // Show feedback to user
+            const feedback = document.createElement("div");
+            feedback.className = "scrollkeeper-feedback";
+            feedback.textContent = bookmarksVisible ? "Bookmarks visible" : "Bookmarks hidden";
+            document.body.appendChild(feedback);
+            setTimeout(() => feedback.remove(), 2000);
+            
+            if (marks[pageKey]) {
+                renderAllMarkers(marks[pageKey]);
+            }
+            return;
+        }
+
         // Toggle all titles visibility - Ctrl+Alt+Shift+Q
         if (e.ctrlKey && e.altKey && e.shiftKey && e.key.toLowerCase() === "q") {
             e.preventDefault();
@@ -367,6 +409,15 @@
                     document.querySelectorAll(".scrollkeeper-badge, .scrollkeeper-line, .scrollkeeper-inline-title").forEach(e => e.remove());
                 }
             });
+        } else if (msg.action === "toggleVisibility") { // CHANGE: New action for visibility toggle from popup
+            bookmarksVisible = msg.visible;
+            saveVisibility(bookmarksVisible); // Sync to storage
+            const pageKey = getPageKey();
+            loadMarks().then(marks => {
+                if (marks[pageKey]) {
+                    renderAllMarkers(marks[pageKey]);
+                }
+            });
         }
     });
 
@@ -386,6 +437,7 @@
     // Initialize extension on page load
     (async () => {
         const marks = await loadMarks();
+        bookmarksVisible = await loadVisibility(); // CHANGE: Load visibility state
         const pageKey = getPageKey();
         if (marks[pageKey]) {
             renderAllMarkers(marks[pageKey]);

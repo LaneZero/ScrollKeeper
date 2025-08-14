@@ -101,8 +101,23 @@ function renderList(marks, pageKey) {
 chrome.tabs.query({ active: true, currentWindow: true }, function(tabs) {
     const pageKey = getPageKey(tabs[0].url);
     if (pageKey) {
-        chrome.storage.local.get(["scrollkeeper_marks"], result => {
-            renderList(result.scrollkeeper_marks || {}, pageKey);
+        chrome.storage.local.get(["scrollkeeper_marks", "scrollkeeper_visible"], result => { // CHANGE: Also get visibility state
+            const marks = result.scrollkeeper_marks || {};
+            renderList(marks, pageKey);
+
+            // CHANGE: Load visibility state and set checkbox
+            const visible = result.scrollkeeper_visible !== undefined ? result.scrollkeeper_visible : true; // Default to true
+            const checkbox = document.getElementById("visibilityToggle");
+            checkbox.checked = visible;
+
+            // CHANGE: Handle checkbox change
+            checkbox.addEventListener("change", () => {
+                const newVisible = checkbox.checked;
+                chrome.storage.local.set({ scrollkeeper_visible: newVisible }, () => {
+                    // Send message to content script to toggle visibility
+                    chrome.tabs.sendMessage(tabs[0].id, { action: "toggleVisibility", visible: newVisible });
+                });
+            });
         });
     } else {
         // Handle case where URL cannot be parsed
