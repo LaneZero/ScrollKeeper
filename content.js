@@ -155,12 +155,12 @@
         titleBox.className = "scrollkeeper-inline-title";
         titleBox.innerText = data.title;
         
-        // Position title to the left of badge
-        const leftPosition = rect.left + window.scrollX - 8;
-        titleBox.style.top = (window.scrollY + rect.top) + "px";
-        titleBox.style.left = leftPosition + "px";
+        // CHANGE: Set top relative to viewport since badge is fixed (no scrollY needed)
+        titleBox.style.top = `${rect.top}px`; // Simplified for fixed position
+        titleBox.style.left = `${rect.left - 8}px`; // Position to the left of badge
         titleBox.style.transform = "translateX(-100%) scale(0.9)";
         titleBox.style.opacity = "0";
+        titleBox.style.position = "fixed"; // CHANGE: Use fixed position to match badge
         
         document.body.appendChild(titleBox);
         
@@ -186,16 +186,23 @@
         const sortedMarks = Object.entries(pageMarks).sort((a, b) => (a[1].percentage || 0) - (b[1].percentage || 0));
         let lastBadgeCenter = null;
 
+        // CHANGE: Get viewport height for fixed top calculation
+        const viewportHeight = window.innerHeight;
+        const badgeHeight = 36; // CHANGE: Updated to match CSS height (36px)
+        const offset = 10; // Small offset from top/bottom edges of viewport
+
         sortedMarks.forEach(([num, data]) => {
-            // Calculate Y position based on stored percentage for current page dimensions
-            const y = data.percentage !== undefined ? percentageToPosition(data.percentage) : data.y || 0;
+            // CHANGE: Calculate top based on percentage and viewport (for fixed position, simulating scrollbar thumb)
+            const percentage = data.percentage !== undefined ? data.percentage : 0;
+            const y = Math.round(percentage * (viewportHeight - badgeHeight - (2 * offset))) + offset; // top from 0 to viewportHeight - badgeHeight
 
             // Create numbered badge
             const badge = document.createElement("div");
             badge.className = "scrollkeeper-badge";
             badge.dataset.slot = num;
+            badge.style.position = "fixed"; // CHANGE: Use fixed position to stay in viewport
             badge.style.top = `${y}px`;
-            badge.style.right = "25px";
+            badge.style.right = "25px"; // Kept as is, near scrollbar
             badge.innerHTML = `<span class="badge-number">${num}</span>`;
             
             // Add click handler
@@ -207,19 +214,21 @@
                 const titleBox = document.createElement("div");
                 titleBox.className = "scrollkeeper-inline-title scrollkeeper-title-visible";
                 titleBox.innerText = data.title;
-                titleBox.style.top = `${y}px`;
+                titleBox.style.position = "fixed"; // CHANGE: Use fixed position
+                titleBox.style.top = `${y}px`; // Align with badge
                 titleBox.style.right = "65px";
                 document.body.appendChild(titleBox);
             }
 
             // Draw elegant connecting lines between badges - perfectly centered
-            const badgeCenter = y + 20; // Center of 40px badge
+            const badgeCenter = y + (badgeHeight / 2); // CHANGE: Badge center based on fixed top
             if (lastBadgeCenter !== null) {
                 const line = document.createElement("div");
                 line.className = "scrollkeeper-line";
+                line.style.position = "fixed"; // CHANGE: Use fixed position for lines
                 line.style.top = `${lastBadgeCenter}px`;
                 line.style.right = "43px"; // Perfectly centered: 25px (badge right) + 20px (badge radius) - 2px (line half-width)
-                line.style.height = (badgeCenter - lastBadgeCenter) + "px";
+                line.style.height = `${badgeCenter - lastBadgeCenter}px`;
                 document.body.appendChild(line);
             }
             lastBadgeCenter = badgeCenter;
