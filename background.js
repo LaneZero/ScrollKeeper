@@ -1,5 +1,5 @@
 chrome.runtime.onInstalled.addListener(() => {
-    console.log("ScrollKeeper v1.3 installed.");
+    console.log("ScrollKeeper v1.0.2 installed.");
 
     chrome.contextMenus.create({
         id: "markScroll",

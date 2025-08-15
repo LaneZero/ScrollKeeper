@@ -1,446 +1,638 @@
 (() => {
-    const STORAGE_KEY = "scrollkeeper_marks";
-    const VISIBILITY_KEY = "scrollkeeper_visible"; // CHANGE: New key for visibility state
-    let lastScrollPosition = null;
-    const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
-    let activeTitle = null;
-    let activeSlot = null;
-    let titlesVisibleGlobally = false;
-    let bookmarksVisible = true; // CHANGE: Default to visible
+ const STORAGE_KEY = "scrollkeeper_marks";
+ let lastScrollPosition = null;
+ const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
+ let activeTitle = null;
+ let activeSlot = null;
+ let titlesVisibleGlobally = false;
 
-    /**
-     * Check if the current key combination is for saving bookmarks
-     * Mac: Option key, Windows/Linux: Windows/Meta key
-     */
-    function isSaveKey(e) {
-        return isMac ? e.altKey : e.metaKey;
-    }
-    
-    /**
-     * Check if the current key combination is for jumping to bookmarks
-     * Mac: No modifiers, Windows/Linux: Alt key only
-     */
-    function isJumpKey(e) {
-        return isMac ? (!e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey) : (e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey);
-    }
-    
-    /**
-     * Generate unique key for current page (origin + pathname)
-     */
-    function getPageKey() {
-        return location.origin + location.pathname;
-    }
+ /**
+ * Check if the current key combination is for saving bookmarks
+ */
+ function isSaveKey(e) {
+ return isMac ? e.altKey : e.metaKey;
+ }
+ 
+ /**
+ * Check if the current key combination is for jumping to bookmarks
+ */
+ function isJumpKey(e) {
+ return isMac ? (!e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey) : (e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey);
+ }
+ 
+ /**
+ * Generate unique key for current page
+ */
+ function getPageKey() {
+ return location.origin + location.pathname;
+ }
 
-    /**
-     * Get accurate scroll position that matches browser scrollbar position exactly
-     * Fixed: Calculates the exact position where the scrollbar thumb is located
-     */
-    function getScrollPosition() {
-        // Get the current scroll position from the top of the document
-        const scrollTop = Math.max(
-            window.pageYOffset || 0,
-            document.documentElement.scrollTop || 0,
-            document.body.scrollTop || 0
-        );
-        
-        // Get total scrollable height
-        const scrollHeight = Math.max(
-            document.documentElement.scrollHeight || 0,
-            document.body.scrollHeight || 0
-        );
-        
-        // Get viewport height
-        const clientHeight = window.innerHeight || document.documentElement.clientHeight || 0;
-        
-        // Calculate maximum scrollable distance
-        const maxScroll = Math.max(0, scrollHeight - clientHeight);
-        
-        // Calculate scroll percentage (where 0 = top, 1 = bottom)
-        const scrollPercent = maxScroll > 0 ? Math.min(1, Math.max(0, scrollTop / maxScroll)) : 0;
-        
-        // Return precise positioning data
-        return {
-            position: Math.round(scrollTop),
-            percentage: scrollPercent,
-            maxScroll: maxScroll,
-            scrollHeight: scrollHeight,
-            clientHeight: clientHeight
-        };
-    }
+ /**
+ * Detect the type of website and scrolling behavior
+ */
+ function detectWebsiteType() {
+ const hostname = window.location.hostname.toLowerCase();
+ 
+ // SPA/Dynamic content sites
+ const spaPatterns = [
+ 'chatgpt.com', 'chat.openai.com', 'claude.ai',
+ 'twitter.com', 'x.com', 'facebook.com', 'instagram.com',
+ 'reddit.com', 'discord.com', 'slack.com',
+ 'notion.so', 'figma.com', 'linear.app'
+ ];
+ 
+ // Traditional document sites
+ const documentPatterns = [
+ 'wikipedia.org', 'github.com', 'stackoverflow.com',
+ 'medium.com', 'dev.to', 'news.ycombinator.com',
+ 'arxiv.org', 'scholar.google.com'
+ ];
+ 
+ const isSPA = spaPatterns.some(pattern => hostname.includes(pattern));
+ const isDocument = documentPatterns.some(pattern => hostname.includes(pattern));
+ 
+ // Additional heuristics
+ const hasReactOrVue = document.querySelector('[data-reactroot], [data-v-], #__next, #__nuxt');
+ const hasLargeScrollableDiv = Array.from(document.querySelectorAll('div')).some(div => {
+ const style = getComputedStyle(div);
+ return ['scroll', 'auto'].includes(style.overflowY) && div.scrollHeight > window.innerHeight;
+ });
+ 
+ if (isSPA || hasReactOrVue || hasLargeScrollableDiv) {
+ return 'spa';
+ } else if (isDocument) {
+ return 'document';
+ } else {
+ // Auto-detect based on scroll behavior
+ const windowScrollHeight = Math.max(
+ document.documentElement.scrollHeight || 0,
+ document.body.scrollHeight || 0
+ );
+ const windowClientHeight = window.innerHeight || document.documentElement.clientHeight || 0;
+ 
+ return (windowScrollHeight > windowClientHeight + 100) ? 'document' : 'spa';
+ }
+ }
 
-    /**
-     * Convert scroll percentage back to Y position for current page dimensions
-     */
-    function percentageToPosition(percentage) {
-        const scrollHeight = document.documentElement.scrollHeight || document.body.scrollHeight;
-        const clientHeight = window.innerHeight || document.documentElement.clientHeight;
-        const maxScroll = scrollHeight - clientHeight;
-        
-        return Math.round(percentage * maxScroll);
-    }
+ /**
+ * Get scroll information based on website type
+ */
+ function getScrollInfo() {
+ const websiteType = detectWebsiteType();
+ 
+ if (websiteType === 'document') {
+ return getDocumentScrollInfo();
+ } else {
+ return getSPAScrollInfo();
+ }
+ }
 
-    /**
-     * Scroll to specific percentage position (matches scrollbar behavior)
-     */
-    function scrollToPosition(yPosition) {
-        // Ensure position is within valid bounds
-        const scrollHeight = document.documentElement.scrollHeight || document.body.scrollHeight;
-        const clientHeight = window.innerHeight || document.documentElement.clientHeight;
-        const maxScroll = scrollHeight - clientHeight;
-        
-        const targetPosition = Math.min(Math.max(0, yPosition), maxScroll);
-        
-        window.scrollTo({ 
-            top: targetPosition, 
-            behavior: 'smooth'
-        });
-    }
+ /**
+ * Get scroll info for traditional document websites (like Wikipedia)
+ */
+ function getDocumentScrollInfo() {
+ const scrollTop = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0;
+ const scrollHeight = Math.max(
+ document.documentElement.scrollHeight || 0,
+ document.body.scrollHeight || 0
+ );
+ const clientHeight = window.innerHeight || document.documentElement.clientHeight || 0;
+ const maxScroll = Math.max(0, scrollHeight - clientHeight);
+ 
+ return {
+ type: 'document',
+ scrollTop: Math.round(scrollTop),
+ scrollHeight: scrollHeight,
+ clientHeight: clientHeight,
+ maxScroll: maxScroll,
+ scrollPercentage: maxScroll > 0 ? scrollTop / maxScroll : 0,
+ element: window,
+ isWindow: true,
+ scrollTo: (pos) => window.scrollTo({ top: pos, behavior: 'smooth' })
+ };
+ }
 
-    /**
-     * Load all bookmarks from Chrome storage
-     */
-    async function loadMarks() {
-        return new Promise(resolve => {
-            chrome.storage.local.get([STORAGE_KEY], result => {
-                resolve(result[STORAGE_KEY] || {});
-            });
-        });
-    }
+ /**
+ * Get scroll info for SPA websites (like ChatGPT)
+ */
+ function getSPAScrollInfo() {
+ // Find the main scrollable container
+ let bestScrollable = null;
+ let maxScrollDistance = 0;
 
-    /**
-     * Save bookmarks to Chrome storage
-     */
-    async function saveMarks(marks) {
-        return new Promise(resolve => {
-            chrome.storage.local.set({ [STORAGE_KEY]: marks }, resolve);
-        });
-    }
+ // Check window scroll first
+ const windowScrollTop = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0;
+ const windowScrollHeight = Math.max(
+ document.documentElement.scrollHeight || 0,
+ document.body.scrollHeight || 0
+ );
+ const windowClientHeight = window.innerHeight || document.documentElement.clientHeight || 0;
+ const windowMaxScroll = Math.max(0, windowScrollHeight - windowClientHeight);
 
-    // CHANGE: Function to load visibility state
-    async function loadVisibility() {
-        return new Promise(resolve => {
-            chrome.storage.local.get([VISIBILITY_KEY], result => {
-                resolve(result[VISIBILITY_KEY] !== undefined ? result[VISIBILITY_KEY] : true); // Default true
-            });
-        });
-    }
+ if (windowMaxScroll > 50) {
+ bestScrollable = {
+ element: window,
+ scrollTop: windowScrollTop,
+ scrollHeight: windowScrollHeight,
+ clientHeight: windowClientHeight,
+ maxScroll: windowMaxScroll,
+ isWindow: true
+ };
+ maxScrollDistance = windowMaxScroll;
+ }
 
-    // CHANGE: Function to save visibility state
-    async function saveVisibility(visible) {
-        return new Promise(resolve => {
-            chrome.storage.local.set({ [VISIBILITY_KEY]: visible }, resolve);
-        });
-    }
+ // Look for scrollable containers
+ const selectors = [
+ '[data-testid*="conversation"]', // ChatGPT
+ '[role="main"]', 'main', '.main-content',
+ '.chat-container', '.messages-container',
+ '[class*="scroll"]', '[class*="overflow"]'
+ ];
 
-    /**
-     * Show visual feedback when saving a bookmark
-     */
-    function showMarker() {
-        const marker = document.createElement("div");
-        marker.className = "scrollkeeper-marker";
-        document.body.appendChild(marker);
-        setTimeout(() => marker.remove(), 1500);
-    }
+ for (let selector of selectors) {
+ const elements = document.querySelectorAll(selector);
+ for (let element of elements) {
+ try {
+ const style = getComputedStyle(element);
+ const hasScrollY = ['scroll', 'auto'].includes(style.overflowY) || 
+ (['scroll', 'auto'].includes(style.overflow) && style.overflowX !== 'scroll');
+ 
+ if (hasScrollY && element.scrollHeight > element.clientHeight + 50) {
+ const scrollDistance = element.scrollHeight - element.clientHeight;
+ 
+ if (scrollDistance > maxScrollDistance || 
+ (element.scrollTop > 10 && scrollDistance > maxScrollDistance * 0.5)) {
+ 
+ bestScrollable = {
+ element: element,
+ scrollTop: element.scrollTop,
+ scrollHeight: element.scrollHeight,
+ clientHeight: element.clientHeight,
+ maxScroll: scrollDistance,
+ isWindow: false
+ };
+ maxScrollDistance = scrollDistance;
+ }
+ }
+ } catch (e) {
+ // Skip problematic elements
+ }
+ }
+ }
 
-    /**
-     * Hide currently active title display with smooth animation
-     */
-    function hideActiveTitle() {
-        if (activeTitle) {
-            activeTitle.style.opacity = '0';
-            activeTitle.style.transform = 'translateX(-100%) scale(0.9)';
-            setTimeout(() => {
-                if (activeTitle) activeTitle.remove();
-                activeTitle = null;
-                activeSlot = null;
-            }, 200);
-        }
-    }
+ // Fallback to window if nothing found
+ if (!bestScrollable) {
+ bestScrollable = {
+ element: window,
+ scrollTop: windowScrollTop,
+ scrollHeight: windowScrollHeight,
+ clientHeight: windowClientHeight,
+ maxScroll: windowMaxScroll,
+ isWindow: true
+ };
+ }
 
-    /**
-     * Toggle title display for a specific bookmark badge
-     */
-    function toggleTitle(badge, data, slot) {
-        if (activeSlot === slot) {
-            hideActiveTitle();
-            return;
-        }
-        hideActiveTitle();
-        if (!data.title) return;
-        
-        const rect = badge.getBoundingClientRect();
-        const titleBox = document.createElement("div");
-        titleBox.className = "scrollkeeper-inline-title";
-        titleBox.innerText = data.title;
-        
-        // CHANGE: Set top relative to viewport since badge is fixed (no scrollY needed)
-        titleBox.style.top = `${rect.top}px`; // Simplified for fixed position
-        titleBox.style.left = `${rect.left - 8}px`; // Position to the left of badge
-        titleBox.style.transform = "translateX(-100%) scale(0.9)";
-        titleBox.style.opacity = "0";
-        titleBox.style.position = "fixed"; // CHANGE: Use fixed position to match badge
-        
-        document.body.appendChild(titleBox);
-        
-        // Smooth entrance animation
-        requestAnimationFrame(() => {
-            titleBox.style.transform = "translateX(-100%) scale(1)";
-            titleBox.style.opacity = "1";
-        });
-        
-        activeTitle = titleBox;
-        activeSlot = slot;
-    }
+ const scrollPercentage = bestScrollable.maxScroll > 0 ? 
+ bestScrollable.scrollTop / bestScrollable.maxScroll : 0;
 
-    /**
-     * Render all bookmark markers with precise positioning based on scroll percentage
-     */
-    function renderAllMarkers(pageMarks) {
-        // Remove existing markers and titles
-        document.querySelectorAll(".scrollkeeper-badge, .scrollkeeper-line, .scrollkeeper-inline-title, .scrollkeeper-marker").forEach(e => e.remove());
-        hideActiveTitle();
+ return {
+ type: 'spa',
+ scrollTop: Math.round(bestScrollable.scrollTop),
+ scrollHeight: bestScrollable.scrollHeight,
+ clientHeight: bestScrollable.clientHeight,
+ maxScroll: bestScrollable.maxScroll,
+ scrollPercentage: scrollPercentage,
+ element: bestScrollable.element,
+ isWindow: bestScrollable.isWindow,
+ scrollTo: (pos) => {
+ if (bestScrollable.isWindow) {
+ window.scrollTo({ top: pos, behavior: 'smooth' });
+ } else {
+ bestScrollable.element.scrollTo({ top: pos, behavior: 'smooth' });
+ }
+ }
+ };
+ }
 
-        // CHANGE: If bookmarks are hidden, don't render anything
-        if (!bookmarksVisible) return;
+ /**
+ * Calculate badge position based on scroll info and website type
+ * Fixed: Now all websites show badge at scrollbar position
+ */
+ function calculateCurrentBadgePosition(scrollInfo) {
+ // For all website types, map scroll percentage to document height
+ // This ensures badge appears where the scrollbar thumb is positioned
+ const documentHeight = Math.max(
+ document.documentElement.scrollHeight || 0,
+ document.body.scrollHeight || 0,
+ window.innerHeight || 0
+ );
+ 
+ return Math.round(scrollInfo.scrollPercentage * documentHeight);
+ }
 
-        // Sort bookmarks by their percentage (which represents scrollbar position)
-        const sortedMarks = Object.entries(pageMarks).sort((a, b) => (a[1].percentage || 0) - (b[1].percentage || 0));
-        let lastBadgeCenter = null;
+ /**
+ * Calculate badge position from stored bookmark data
+ * Fixed: Consistent percentage-based positioning for all sites
+ */
+ function calculateBadgePosition(bookmarkData) {
+ // Always use percentage mapping for consistent badge positioning
+ const documentHeight = Math.max(
+ document.documentElement.scrollHeight || 0,
+ document.body.scrollHeight || 0,
+ window.innerHeight || 0
+ );
+ 
+ if (bookmarkData.scrollPercentage !== undefined) {
+ return Math.round(bookmarkData.scrollPercentage * documentHeight);
+ }
+ 
+ // For legacy bookmarks without percentage, calculate percentage from scroll position
+ if (bookmarkData.scrollTop !== undefined && bookmarkData.maxScroll !== undefined && bookmarkData.maxScroll > 0) {
+ const legacyPercentage = bookmarkData.scrollTop / bookmarkData.maxScroll;
+ return Math.round(legacyPercentage * documentHeight);
+ }
+ 
+ // Final fallback - try to map old position to current document
+ const fallbackPosition = bookmarkData.badgeY || bookmarkData.scrollTop || bookmarkData.position || bookmarkData.y || 0;
+ return Math.min(fallbackPosition, documentHeight);
+ }
 
-        // CHANGE: Get viewport height for fixed top calculation
-        const viewportHeight = window.innerHeight;
-        const badgeHeight = 36; // CHANGE: Updated to match CSS height (36px)
-        const offset = 10; // Small offset from top/bottom edges of viewport
+ /**
+ * Check for bookmark overlap with precise pixel-based detection
+ * Fixed: Uses actual badge positions instead of percentage for more accurate detection
+ */
+ function checkBookmarkOverlap(marks, currentScrollInfo, currentBadgeY) {
+ return Object.entries(marks).find(([_, data]) => {
+ // Calculate the existing bookmark's badge position
+ const existingBadgeY = calculateBadgePosition(data);
+ 
+ // Use pixel-based tolerance instead of percentage
+ // This is more intuitive and consistent across different page sizes
+ const PIXEL_TOLERANCE = 80; // 80 pixels tolerance (about 2 lines of text)
+ 
+ const pixelDiff = Math.abs(existingBadgeY - currentBadgeY);
+ 
+ // Debug logging (remove in production)
+ console.log(`ScrollKeeper: Checking overlap - Current badge: ${currentBadgeY}px, Existing badge: ${existingBadgeY}px, Diff: ${pixelDiff}px, Tolerance: ${PIXEL_TOLERANCE}px`);
+ 
+ return pixelDiff <= PIXEL_TOLERANCE;
+ });
+ }
 
-        sortedMarks.forEach(([num, data]) => {
-            // CHANGE: Calculate top based on percentage and viewport (for fixed position, simulating scrollbar thumb)
-            const percentage = data.percentage !== undefined ? data.percentage : 0;
-            const y = Math.round(percentage * (viewportHeight - badgeHeight - (2 * offset))) + offset; // top from 0 to viewportHeight - badgeHeight
+ /**
+ * Load bookmarks from storage
+ */
+ function loadMarks() {
+ return new Promise(resolve => {
+ try {
+ chrome.storage.local.get([STORAGE_KEY], result => {
+ resolve(result[STORAGE_KEY] || {});
+ });
+ } catch (error) {
+ console.log('Storage access error:', error);
+ resolve({});
+ }
+ });
+ }
 
-            // Create numbered badge
-            const badge = document.createElement("div");
-            badge.className = "scrollkeeper-badge";
-            badge.dataset.slot = num;
-            badge.style.position = "fixed"; // CHANGE: Use fixed position to stay in viewport
-            badge.style.top = `${y}px`;
-            badge.style.right = "25px"; // Kept as is, near scrollbar
-            badge.innerHTML = `<span class="badge-number">${num}</span>`;
-            
-            // Add click handler
-            badge.addEventListener("click", () => toggleTitle(badge, data, num));
-            document.body.appendChild(badge);
+ /**
+ * Save bookmarks to storage
+ */
+ function saveMarks(marks) {
+ return new Promise(resolve => {
+ try {
+ chrome.storage.local.set({ [STORAGE_KEY]: marks }, resolve);
+ } catch (error) {
+ console.log('Storage save error:', error);
+ resolve();
+ }
+ });
+ }
 
-            // Show title if globally visible
-            if (titlesVisibleGlobally && data.title) {
-                const titleBox = document.createElement("div");
-                titleBox.className = "scrollkeeper-inline-title scrollkeeper-title-visible";
-                titleBox.innerText = data.title;
-                titleBox.style.position = "fixed"; // CHANGE: Use fixed position
-                titleBox.style.top = `${y}px`; // Align with badge
-                titleBox.style.right = "65px";
-                document.body.appendChild(titleBox);
-            }
+ /**
+ * Show visual feedback when saving
+ */
+ function showMarker() {
+ const scrollInfo = getScrollInfo();
+ const badgeY = calculateCurrentBadgePosition(scrollInfo);
+ 
+ const marker = document.createElement("div");
+ marker.className = "scrollkeeper-marker";
+ marker.style.position = "absolute";
+ marker.style.top = `${badgeY}px`;
+ marker.style.right = "20px";
+ marker.style.zIndex = "999999";
+ document.body.appendChild(marker);
+ setTimeout(() => marker.remove(), 1500);
+ }
 
-            // Draw elegant connecting lines between badges - perfectly centered
-            const badgeCenter = y + (badgeHeight / 2); // CHANGE: Badge center based on fixed top
-            if (lastBadgeCenter !== null) {
-                const line = document.createElement("div");
-                line.className = "scrollkeeper-line";
-                line.style.position = "fixed"; // CHANGE: Use fixed position for lines
-                line.style.top = `${lastBadgeCenter}px`;
-                line.style.right = "43px"; // Perfectly centered: 25px (badge right) + 20px (badge radius) - 2px (line half-width)
-                line.style.height = `${badgeCenter - lastBadgeCenter}px`;
-                document.body.appendChild(line);
-            }
-            lastBadgeCenter = badgeCenter;
-        });
-    }
+ /**
+ * Hide active title
+ */
+ function hideActiveTitle() {
+ if (activeTitle) {
+ activeTitle.style.opacity = '0';
+ activeTitle.style.transform = 'translateX(-100%) scale(0.9)';
+ setTimeout(() => {
+ if (activeTitle && activeTitle.parentNode) activeTitle.remove();
+ activeTitle = null;
+ activeSlot = null;
+ }, 200);
+ }
+ }
 
-    /**
-     * Save a new bookmark at the current scroll position using percentage
-     */
-    async function saveBookmark(slot) {
-        const scrollData = getScrollPosition();
-        let marks = await loadMarks();
-        const pageKey = getPageKey();
-        if (!marks[pageKey]) marks[pageKey] = {};
+ /**
+ * Toggle title display
+ */
+ function toggleTitle(badge, data, slot) {
+ if (activeSlot === slot) {
+ hideActiveTitle();
+ return;
+ }
+ hideActiveTitle();
+ if (!data.title) return;
+ 
+ const rect = badge.getBoundingClientRect();
+ const titleBox = document.createElement("div");
+ titleBox.className = "scrollkeeper-inline-title";
+ titleBox.innerText = data.title;
+ 
+ titleBox.style.position = "absolute";
+ titleBox.style.top = (window.scrollY + rect.top) + "px";
+ titleBox.style.left = (rect.left + window.scrollX - 8) + "px";
+ titleBox.style.transform = "translateX(-100%) scale(0.9)";
+ titleBox.style.opacity = "0";
+ titleBox.style.zIndex = "999999";
+ 
+ document.body.appendChild(titleBox);
+ 
+ requestAnimationFrame(() => {
+ titleBox.style.transform = "translateX(-100%) scale(1)";
+ titleBox.style.opacity = "1";
+ });
+ 
+ activeTitle = titleBox;
+ activeSlot = slot;
+ }
 
-        // Check for overlapping bookmarks using percentage
-        const overlap = Object.entries(marks[pageKey]).find(([_, data]) => {
-            const existingPercentage = data.percentage !== undefined ? data.percentage : 0;
-            return Math.abs(existingPercentage - scrollData.percentage) <= 0.02; // 2% tolerance
-        });
-        
-        if (overlap) {
-            alert("A bookmark already exists near this position.");
-            return;
-        }
+ /**
+ * Render all bookmark badges
+ */
+ function renderAllMarkers(pageMarks) {
+ // Remove existing elements
+ document.querySelectorAll(".scrollkeeper-badge, .scrollkeeper-line, .scrollkeeper-inline-title, .scrollkeeper-marker").forEach(e => e.remove());
+ hideActiveTitle();
 
-        // Get optional title from user
-        let title = prompt("Enter a title for this bookmark (optional, max 30 chars):", "");
-        if (title) title = title.substring(0, 30);
+ if (!pageMarks || Object.keys(pageMarks).length === 0) return;
 
-        // Save bookmark with percentage for accurate positioning
-        marks[pageKey][slot] = { 
-            y: scrollData.position, // Keep for backward compatibility
-            percentage: scrollData.percentage, // Primary positioning method
-            title: title || "" 
-        };
-        
-        await saveMarks(marks);
-        renderAllMarkers(marks[pageKey]);
-        showMarker();
-    }
+ // Calculate positions for all bookmarks and sort
+ const bookmarksWithPositions = Object.entries(pageMarks)
+ .map(([num, data]) => ({
+ num: parseInt(num),
+ data: data,
+ badgeY: calculateBadgePosition(data)
+ }))
+ .sort((a, b) => a.badgeY - b.badgeY);
 
-    /**
-     * Handle keyboard shortcuts
-     */
-    async function handleKey(e) {
-        const numKey = parseInt(e.key, 10);
-        const marks = await loadMarks();
-        const pageKey = getPageKey();
+ let lastBadgeCenter = null;
 
-        // CHANGE: Toggle bookmarks visibility - Cross-platform: Mac: Command + Option + V, Windows/Linux: Ctrl + Alt + V
-        const isVisibilityToggle = (isMac ? e.metaKey && e.altKey : e.ctrlKey && e.altKey) && e.key.toLowerCase() === "v";
-        if (isVisibilityToggle) {
-            e.preventDefault();
-            e.stopPropagation();
-            bookmarksVisible = !bookmarksVisible;
-            await saveVisibility(bookmarksVisible); // Save to storage
-            
-            // Show feedback to user
-            const feedback = document.createElement("div");
-            feedback.className = "scrollkeeper-feedback";
-            feedback.textContent = bookmarksVisible ? "Bookmarks visible" : "Bookmarks hidden";
-            document.body.appendChild(feedback);
-            setTimeout(() => feedback.remove(), 2000);
-            
-            if (marks[pageKey]) {
-                renderAllMarkers(marks[pageKey]);
-            }
-            return;
-        }
+ bookmarksWithPositions.forEach(({ num, data, badgeY }) => {
+ const finalBadgeY = Math.max(0, badgeY);
+ 
+ // Create badge
+ const badge = document.createElement("div");
+ badge.className = "scrollkeeper-badge";
+ badge.dataset.slot = num;
+ badge.style.position = "absolute";
+ badge.style.top = `${finalBadgeY}px`;
+ badge.style.right = "25px";
+ badge.style.zIndex = "9999";
+ badge.innerHTML = `<span class="badge-number">${num}</span>`;
+ 
+ badge.addEventListener("click", () => toggleTitle(badge, data, num));
+ document.body.appendChild(badge);
 
-        // Toggle all titles visibility - Ctrl+Alt+Shift+Q
-        if (e.ctrlKey && e.altKey && e.shiftKey && e.key.toLowerCase() === "q") {
-            e.preventDefault();
-            e.stopPropagation();
-            titlesVisibleGlobally = !titlesVisibleGlobally;
-            
-            // Show feedback to user
-            const feedback = document.createElement("div");
-            feedback.className = "scrollkeeper-feedback";
-            feedback.textContent = titlesVisibleGlobally ? "All titles visible" : "All titles hidden";
-            document.body.appendChild(feedback);
-            setTimeout(() => feedback.remove(), 2000);
-            
-            if (marks[pageKey]) {
-                renderAllMarkers(marks[pageKey]);
-            }
-            return;
-        }
+ // Show title if globally visible
+ if (titlesVisibleGlobally && data.title) {
+ const titleBox = document.createElement("div");
+ titleBox.className = "scrollkeeper-inline-title scrollkeeper-title-visible";
+ titleBox.innerText = data.title;
+ titleBox.style.position = "absolute";
+ titleBox.style.top = `${finalBadgeY}px`;
+ titleBox.style.right = "65px";
+ titleBox.style.zIndex = "999999";
+ document.body.appendChild(titleBox);
+ }
 
-        // Handle number key combinations (1-9)
-        if (!isNaN(numKey) && numKey >= 1 && numKey <= 9) {
-            if (isSaveKey(e)) {
-                // Save bookmark
-                e.preventDefault();
-                e.stopPropagation();
-                await saveBookmark(numKey);
-            } else if (isJumpKey(e)) {
-                // Jump to bookmark
-                e.preventDefault();
-                e.stopPropagation();
-                if (marks[pageKey] && marks[pageKey][numKey]) {
-                    lastScrollPosition = getScrollPosition().position;
-                    const targetY = marks[pageKey][numKey].percentage !== undefined 
-                        ? percentageToPosition(marks[pageKey][numKey].percentage)
-                        : marks[pageKey][numKey].y || 0;
-                    scrollToPosition(targetY);
-                }
-            }
-        } 
-        // Handle "go back" functionality (key 0)
-        else if (numKey === 0 && isSaveKey(e)) {
-            e.preventDefault();
-            e.stopPropagation();
-            if (lastScrollPosition !== null) {
-                scrollToPosition(lastScrollPosition);
-            }
-        }
-    }
+ // Draw connecting lines
+ const badgeCenter = finalBadgeY + 18;
+ if (lastBadgeCenter !== null && badgeCenter > lastBadgeCenter + 5) {
+ const line = document.createElement("div");
+ line.className = "scrollkeeper-line";
+ line.style.position = "absolute";
+ line.style.top = `${lastBadgeCenter}px`;
+ line.style.right = "43px";
+ line.style.height = (badgeCenter - lastBadgeCenter) + "px";
+ line.style.zIndex = "9998";
+ document.body.appendChild(line);
+ }
+ lastBadgeCenter = badgeCenter;
+ });
+ }
 
-    /**
-     * Handle context menu bookmark creation
-     */
-    document.addEventListener('ScrollKeeperContextMark', async () => {
-        let marks = await loadMarks();
-        const pageKey = getPageKey();
-        if (!marks[pageKey]) marks[pageKey] = {};
-        
-        // Find next available slot (1-9)
-        let slot = 1;
-        while (slot <= 9 && marks[pageKey][slot] !== undefined) {
-            slot++;
-        }
-        
-        if (slot <= 9) {
-            await saveBookmark(slot);
-        } else {
-            alert("Maximum 9 bookmarks per page reached.");
-        }
-    });
+ /**
+ * Save bookmark at current position
+ */
+ function saveBookmark(slot) {
+ loadMarks().then(marks => {
+ const scrollInfo = getScrollInfo();
+ const badgeY = calculateCurrentBadgePosition(scrollInfo);
+ const pageKey = getPageKey();
+ if (!marks[pageKey]) marks[pageKey] = {};
 
-    /**
-     * Handle messages from popup to update page markers
-     */
-    chrome.runtime.onMessage.addListener(msg => {
-        if (msg.action === "updatePageMarkers") {
-            const pageKey = getPageKey();
-            loadMarks().then(marks => {
-                // Hide active title if the bookmark was deleted
-                if (!marks[pageKey] || !marks[pageKey][activeSlot]) {
-                    hideActiveTitle();
-                }
-                // Re-render all markers
-                if (marks[pageKey]) {
-                    renderAllMarkers(marks[pageKey]);
-                } else {
-                    document.querySelectorAll(".scrollkeeper-badge, .scrollkeeper-line, .scrollkeeper-inline-title").forEach(e => e.remove());
-                }
-            });
-        } else if (msg.action === "toggleVisibility") { // CHANGE: New action for visibility toggle from popup
-            bookmarksVisible = msg.visible;
-            saveVisibility(bookmarksVisible); // Sync to storage
-            const pageKey = getPageKey();
-            loadMarks().then(marks => {
-                if (marks[pageKey]) {
-                    renderAllMarkers(marks[pageKey]);
-                }
-            });
-        }
-    });
+ // Check for overlapping bookmarks
+ const overlap = checkBookmarkOverlap(marks[pageKey], scrollInfo, badgeY);
+ 
+ if (overlap) {
+ alert("A bookmark already exists near this position.");
+ return;
+ }
 
-    // Set up event listeners
-    window.addEventListener("keydown", handleKey, true);
+ // Get title
+ let title = prompt("Enter a title for this bookmark (optional, max 30 chars):", "");
+ if (title) title = title.substring(0, 30);
 
-    // Handle window resize to reposition markers
-    window.addEventListener("resize", () => {
-        const pageKey = getPageKey();
-        loadMarks().then(marks => {
-            if (marks[pageKey]) {
-                setTimeout(() => renderAllMarkers(marks[pageKey]), 100);
-            }
-        });
-    });
+ // Save bookmark data with website type
+ marks[pageKey][slot] = {
+ type: scrollInfo.type,
+ scrollTop: scrollInfo.scrollTop,
+ scrollPercentage: scrollInfo.scrollPercentage,
+ maxScroll: scrollInfo.maxScroll,
+ scrollHeight: scrollInfo.scrollHeight,
+ clientHeight: scrollInfo.clientHeight,
+ badgeY: badgeY,
+ title: title || "",
+ timestamp: Date.now(),
+ // Backward compatibility
+ position: scrollInfo.scrollTop,
+ y: scrollInfo.scrollTop
+ };
+ 
+ saveMarks(marks).then(() => {
+ renderAllMarkers(marks[pageKey]);
+ showMarker();
+ });
+ });
+ }
 
-    // Initialize extension on page load
-    (async () => {
-        const marks = await loadMarks();
-        bookmarksVisible = await loadVisibility(); // CHANGE: Load visibility state
-        const pageKey = getPageKey();
-        if (marks[pageKey]) {
-            renderAllMarkers(marks[pageKey]);
-        }
-    })();
+ /**
+ * Jump to bookmark position
+ */
+ function jumpToBookmark(bookmarkData) {
+ const currentScrollInfo = getScrollInfo();
+ 
+ let targetScrollTop;
+ 
+ if (bookmarkData.type === 'document' || currentScrollInfo.type === 'document') {
+ // For document sites, use direct scroll position
+ targetScrollTop = bookmarkData.scrollTop || bookmarkData.position || bookmarkData.y || 0;
+ } else {
+ // For SPA sites, calculate from percentage
+ if (bookmarkData.scrollPercentage !== undefined) {
+ targetScrollTop = Math.round(bookmarkData.scrollPercentage * currentScrollInfo.maxScroll);
+ } else {
+ targetScrollTop = bookmarkData.scrollTop || bookmarkData.position || bookmarkData.y || 0;
+ }
+ }
+ 
+ // Ensure target is within bounds
+ targetScrollTop = Math.min(Math.max(0, targetScrollTop), currentScrollInfo.maxScroll);
+ 
+ // Perform scroll
+ currentScrollInfo.scrollTo(targetScrollTop);
+ }
+
+ /**
+ * Handle keyboard shortcuts
+ */
+ function handleKey(e) {
+ const numKey = parseInt(e.key, 10);
+
+ // Toggle titles
+ if (e.ctrlKey && e.altKey && e.shiftKey && e.key.toLowerCase() === "q") {
+ e.preventDefault();
+ e.stopPropagation();
+ titlesVisibleGlobally = !titlesVisibleGlobally;
+ 
+ const feedback = document.createElement("div");
+ feedback.className = "scrollkeeper-feedback";
+ feedback.textContent = titlesVisibleGlobally ? "All titles visible" : "All titles hidden";
+ document.body.appendChild(feedback);
+ setTimeout(() => feedback.remove(), 2000);
+ 
+ loadMarks().then(marks => {
+ const pageKey = getPageKey();
+ if (marks[pageKey]) {
+ renderAllMarkers(marks[pageKey]);
+ }
+ });
+ return;
+ }
+
+ // Handle number keys
+ if (!isNaN(numKey) && numKey >= 1 && numKey <= 9) {
+ if (isSaveKey(e)) {
+ e.preventDefault();
+ e.stopPropagation();
+ saveBookmark(numKey);
+ } else if (isJumpKey(e)) {
+ e.preventDefault();
+ e.stopPropagation();
+ loadMarks().then(marks => {
+ const pageKey = getPageKey();
+ if (marks[pageKey] && marks[pageKey][numKey]) {
+ lastScrollPosition = getScrollInfo();
+ jumpToBookmark(marks[pageKey][numKey]);
+ }
+ });
+ }
+ } 
+ else if (numKey === 0 && isSaveKey(e)) {
+ e.preventDefault();
+ e.stopPropagation();
+ if (lastScrollPosition) {
+ jumpToBookmark(lastScrollPosition);
+ }
+ }
+ }
+
+ /**
+ * Handle context menu
+ */
+ document.addEventListener('ScrollKeeperContextMark', () => {
+ loadMarks().then(marks => {
+ const pageKey = getPageKey();
+ if (!marks[pageKey]) marks[pageKey] = {};
+ 
+ let slot = 1;
+ while (slot <= 9 && marks[pageKey][slot] !== undefined) {
+ slot++;
+ }
+ 
+ if (slot <= 9) {
+ saveBookmark(slot);
+ } else {
+ alert("Maximum 9 bookmarks per page reached.");
+ }
+ });
+ });
+
+ /**
+ * Handle messages from popup
+ */
+ chrome.runtime.onMessage.addListener(msg => {
+ if (msg.action === "updatePageMarkers") {
+ const pageKey = getPageKey();
+ loadMarks().then(marks => {
+ if (!marks[pageKey] || !marks[pageKey][activeSlot]) {
+ hideActiveTitle();
+ }
+ if (marks[pageKey]) {
+ renderAllMarkers(marks[pageKey]);
+ } else {
+ document.querySelectorAll(".scrollkeeper-badge, .scrollkeeper-line, .scrollkeeper-inline-title").forEach(e => e.remove());
+ }
+ });
+ }
+ });
+
+ // Event listeners
+ window.addEventListener("keydown", handleKey, true);
+
+ window.addEventListener("resize", () => {
+ const pageKey = getPageKey();
+ loadMarks().then(marks => {
+ if (marks[pageKey]) {
+ setTimeout(() => renderAllMarkers(marks[pageKey]), 100);
+ }
+ });
+ });
+
+ // Initialize
+ function initialize() {
+ const pageKey = getPageKey();
+ loadMarks().then(marks => {
+ if (marks[pageKey]) {
+ renderAllMarkers(marks[pageKey]);
+ }
+ });
+ }
+
+ // Wait for page to be ready
+ if (document.readyState === 'loading') {
+ document.addEventListener('DOMContentLoaded', () => setTimeout(initialize, 1000));
+ } else {
+ setTimeout(initialize, 1000);
+ }
+
 })();

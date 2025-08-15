@@ -92,7 +92,7 @@ Watch our step-by-step tutorial on YouTube:
 ## ⚙️ Installation
 
 ### From Chrome Web Store
-1. Visit the [Chrome Web Store](GoogleStore.com)
+1. Visit the [Chrome WebStore](https://chromewebstore.google.com/detail/scrollkeeper-for-browsers/nkjglnfcjfpfjjmpdfljdddbjnoepppa?authuser=0&hl=en)
 2. Search for "ScrollKeeper"
 3. Click "Add to Chrome"
 4. Confirm the installation
@@ -271,7 +271,7 @@ If you encounter any issues or have questions:
 - User feedback and feature requests
 - Open source community contributions
 
-## ⭐⭐ Support
+## 💰 Support the Project
 
 If you find this project helpful, consider:
 

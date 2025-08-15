@@ -27,21 +27,6 @@
         color: #ffd54f;
     }
 
-    /* CHANGE: Style for visibility toggle checkbox */
-    .visibility-toggle {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        margin-bottom: 12px;
-        font-size: 14px;
-        color: #f0f0f0;
-    }
-
-    .visibility-toggle input {
-        margin-right: 8px;
-        cursor: pointer;
-    }
-
     .bookmark-item {
         display: flex;
         justify-content: space-between;
@@ -103,13 +88,6 @@
 <body>
     <h2>Bookmarks</h2>
     <div class="count-display" id="bookmarkCount">0</div>
-
-    <!-- CHANGE: Added checkbox for toggling bookmark visibility -->
-    <div class="visibility-toggle">
-        <input type="checkbox" id="visibilityToggle">
-        <label for="visibilityToggle">Show Bookmarks</label>
-    </div>
-
     <div id="bookmarkList"></div>
 
     <div class="links">
