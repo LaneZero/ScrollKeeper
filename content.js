@@ -214,13 +214,17 @@
  };
  }
 
- /**
+/**
  * Calculate badge position based on scroll info and website type
- * Fixed: Now all websites show badge at scrollbar position
+ * Fixed: For dynamic sites, position badge at scroll start instead of end
  */
- function calculateCurrentBadgePosition(scrollInfo) {
- // For all website types, map scroll percentage to document height
- // This ensures badge appears where the scrollbar thumb is positioned
+function calculateCurrentBadgePosition(scrollInfo) {
+ if (scrollInfo.type === 'spa') {
+ // For SPA sites (like ChatGPT), position badge at current scroll position
+ // This prevents extending the scroll area when bookmarking at bottom
+ return scrollInfo.scrollTop + 20; // 50px offset from current scroll position
+ } else {
+ // For document sites, use percentage mapping to full document height
  const documentHeight = Math.max(
  document.documentElement.scrollHeight || 0,
  document.body.scrollHeight || 0,
@@ -229,6 +233,7 @@
  
  return Math.round(scrollInfo.scrollPercentage * documentHeight);
  }
+}
 
  /**
  * Calculate badge position from stored bookmark data
@@ -309,22 +314,42 @@
  });
  }
 
- /**
+/**
  * Show visual feedback when saving
+ * Fixed: Prevent unwanted scroll when showing marker
  */
- function showMarker() {
- const scrollInfo = getScrollInfo();
- const badgeY = calculateCurrentBadgePosition(scrollInfo);
- 
+/**
+ * Show visual feedback when saving
+ * Fixed: Show marker in viewport without affecting document flow
+ */
+function showMarker() {
  const marker = document.createElement("div");
  marker.className = "scrollkeeper-marker";
- marker.style.position = "absolute";
- marker.style.top = `${badgeY}px`;
+ 
+ // Show marker at a fixed position in viewport (no scroll jumping)
+ marker.style.position = "fixed";
+ marker.style.top = "50px"; // Fixed position from top of viewport
  marker.style.right = "20px";
  marker.style.zIndex = "999999";
+ marker.style.pointerEvents = "none";
+ 
+ // Add success animation
+ marker.innerHTML = "✓";
+ marker.style.color = "#4CAF50";
+ marker.style.fontSize = "24px";
+ marker.style.fontWeight = "bold";
+ marker.style.background = "rgba(76, 175, 80, 0.1)";
+ marker.style.padding = "8px";
+ marker.style.borderRadius = "50%";
+ marker.style.border = "2px solid #4CAF50";
+ 
  document.body.appendChild(marker);
- setTimeout(() => marker.remove(), 1500);
+ setTimeout(() => {
+ if (marker && marker.parentNode) {
+ marker.remove();
  }
+ }, 1500);
+}
 
  /**
  * Hide active title
@@ -590,7 +615,7 @@
  /**
  * Handle messages from popup
  */
- chrome.runtime.onMessage.addListener(msg => {
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
  if (msg.action === "updatePageMarkers") {
  const pageKey = getPageKey();
  loadMarks().then(marks => {
@@ -602,9 +627,30 @@
  } else {
  document.querySelectorAll(".scrollkeeper-badge, .scrollkeeper-line, .scrollkeeper-inline-title").forEach(e => e.remove());
  }
+ sendResponse({ success: true });
+ });
+ } else if (msg.action === "jumpToBookmark") {
+ // Handle jump to bookmark from popup
+ if (msg.bookmarkData) {
+ lastScrollPosition = getScrollInfo();
+ jumpToBookmark(msg.bookmarkData);
+ sendResponse({ success: true });
+ } else {
+ sendResponse({ success: false, error: "No bookmark data provided" });
+ }
+ } else if (msg.action === "toggleVisibility") {
+ // Toggle bookmark visibility
+ const pageKey = getPageKey();
+ loadMarks().then(marks => {
+ if (marks[pageKey]) {
+ renderAllMarkers(marks[pageKey]);
+ }
+ sendResponse({ success: true });
  });
  }
- });
+ 
+ return true; // Keep message channel open for async response
+});
 
  // Event listeners
  window.addEventListener("keydown", handleKey, true);

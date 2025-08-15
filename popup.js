@@ -1,135 +1,185 @@
+const STORAGE_KEY = "scrollkeeper_marks";
+
 /**
- * Generate page key from URL (origin + pathname)
+ * Get current page key (origin + pathname)
  */
-function getPageKey(url) {
-    try {
-        const u = new URL(url);
-        return u.origin + u.pathname;
-    } catch {
-        return null;
-    }
+function getPageKey() {
+ return new Promise((resolve) => {
+ chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+ if (tabs[0]) {
+ const url = new URL(tabs[0].url);
+ resolve(url.origin + url.pathname);
+ } else {
+ resolve('');
+ }
+ });
+ });
 }
 
 /**
- * Convert scroll percentage to Y position for current page dimensions
+ * Load all bookmarks from storage
  */
-function percentageToPosition(percentage, storedScrollHeight, tabId, callback) {
-    chrome.scripting.executeScript({
-        target: { tabId: tabId },
-        func: (percentage, storedScrollHeight) => {
-            const scrollHeight = document.documentElement.scrollHeight || document.body.scrollHeight;
-            const clientHeight = window.innerHeight || document.documentElement.clientHeight;
-            const maxScroll = scrollHeight - clientHeight;
-            if (storedScrollHeight && Math.abs(scrollHeight - storedScrollHeight) / storedScrollHeight > 0.1) {
-                return Math.round(percentage * maxScroll);
-            }
-            return null;
-        },
-        args: [percentage, storedScrollHeight]
-    }, (results) => {
-        callback(results[0].result);
-    });
+function loadMarks() {
+ return new Promise(resolve => {
+ chrome.storage.local.get([STORAGE_KEY], result => {
+ resolve(result[STORAGE_KEY] || {});
+ });
+ });
 }
 
 /**
- * Render the bookmark list in the popup
+ * Save bookmarks to storage
  */
-function renderList(marks, pageKey) {
-    const listDiv = document.getElementById("bookmarkList");
-    listDiv.innerHTML = "";
-    
-    const count = marks[pageKey] ? Object.keys(marks[pageKey]).length : 0;
-    document.getElementById("bookmarkCount").textContent = count;
-    
-    if (!marks[pageKey]) return;
-
-    Object.entries(marks[pageKey])
-        .sort((a, b) => a[1].percentage - b[1].percentage) // Sort by percentage for consistency
-        .forEach(([num, data]) => {
-            const div = document.createElement("div");
-            div.className = "bookmark-item";
-            
-            const text = document.createElement("div");
-            text.className = "bookmark-text";
-            text.innerText = `${num} ${data.title || ""}`;
-            
-            text.onclick = () => {
-                chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-                    const tabId = tabs[0].id;
-                    if (data.scrollHeight && Math.abs(data.scrollHeight - data.scrollHeight) / data.scrollHeight > 0.1) {
-                        // Recalculate position if scrollHeight has changed
-                        percentageToPosition(data.percentage, data.scrollHeight, tabId, (yPosition) => {
-                            const targetY = yPosition || data.position;
-                            chrome.scripting.executeScript({
-                                target: { tabId: tabId },
-                                func: (yPosition) => {
-                                    window.scrollTo({ top: yPosition, behavior: 'smooth' });
-                                },
-                                args: [targetY]
-                            });
-                        });
-                    } else {
-                        // Use stored position
-                        chrome.scripting.executeScript({
-                            target: { tabId: tabId },
-                            func: (yPosition) => {
-                                window.scrollTo({ top: yPosition, behavior: 'smooth' });
-                            },
-                            args: [data.position]
-                        });
-                    }
-                });
-            };
-
-            const editBtn = document.createElement("button");
-            editBtn.textContent = "✏";
-            editBtn.title = "Edit bookmark title";
-            editBtn.onclick = () => {
-                const newTitle = prompt("Edit title (max 30 chars):", data.title || "");
-                if (newTitle !== null) {
-                    marks[pageKey][num].title = newTitle.substring(0, 30);
-                    chrome.storage.local.set({ scrollkeeper_marks: marks }, () => {
-                        renderList(marks, pageKey);
-                        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-                            chrome.tabs.sendMessage(tabs[0].id, { action: "updatePageMarkers" });
-                        });
-                    });
-                }
-            };
-
-            const delBtn = document.createElement("button");
-            delBtn.textContent = "🗑";
-            delBtn.title = "Delete bookmark";
-            delBtn.onclick = () => {
-                if (confirm("Are you sure you want to delete this bookmark?")) {
-                    delete marks[pageKey][num];
-                    chrome.storage.local.set({ scrollkeeper_marks: marks }, () => {
-                        renderList(marks, pageKey);
-                        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-                            chrome.tabs.sendMessage(tabs[0].id, { action: "updatePageMarkers" });
-                        });
-                    });
-                }
-            };
-
-            div.appendChild(text);
-            div.appendChild(editBtn);
-            div.appendChild(delBtn);
-            listDiv.appendChild(div);
-        });
+function saveMarks(marks) {
+ return new Promise(resolve => {
+ chrome.storage.local.set({ [STORAGE_KEY]: marks }, resolve);
+ });
 }
 
 /**
- * Initialize popup when opened
+ * Jump to bookmark by sending message to content script
  */
-chrome.tabs.query({ active: true, currentWindow: true }, function(tabs) {
-    const pageKey = getPageKey(tabs[0].url);
-    if (pageKey) {
-        chrome.storage.local.get(["scrollkeeper_marks"], result => {
-            renderList(result.scrollkeeper_marks || {}, pageKey);
-        });
-    } else {
-        document.getElementById("bookmarkCount").textContent = "0";
-        document.getElementById("bookmarkList").innerHTML = "<div style='text-align: center; color: #999;'>Cannot load bookmarks for this page</div>";
-    }
+function jumpToBookmark(bookmarkData) {
+ chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+ if (tabs[0]) {
+ chrome.tabs.sendMessage(tabs[0].id, {
+ action: 'jumpToBookmark',
+ bookmarkData: bookmarkData
+ }, (response) => {
+ if (chrome.runtime.lastError) {
+ console.log('Error sending message to content script:', chrome.runtime.lastError);
+ }
+ });
+ }
+ });
+}
+
+/**
+ * Delete a bookmark
+ */
+function deleteBookmark(pageKey, slot) {
+ loadMarks().then(marks => {
+ if (marks[pageKey] && marks[pageKey][slot]) {
+ delete marks[pageKey][slot];
+ 
+ if (Object.keys(marks[pageKey]).length === 0) {
+ delete marks[pageKey];
+ }
+ 
+ saveMarks(marks).then(() => {
+ renderBookmarks();
+ updateContentScript();
+ });
+ }
+ });
+}
+
+/**
+ * Edit bookmark title
+ */
+function editBookmark(pageKey, slot, currentTitle) {
+ const newTitle = prompt("Edit bookmark title (max 30 chars):", currentTitle || "");
+ if (newTitle !== null) {
+ const trimmedTitle = newTitle.substring(0, 30);
+ 
+ loadMarks().then(marks => {
+ if (marks[pageKey] && marks[pageKey][slot]) {
+ marks[pageKey][slot].title = trimmedTitle;
+ saveMarks(marks).then(() => {
+ renderBookmarks();
+ updateContentScript();
+ });
+ }
+ });
+ }
+}
+
+/**
+ * Update content script markers
+ */
+function updateContentScript() {
+ chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+ if (tabs[0]) {
+ chrome.tabs.sendMessage(tabs[0].id, { action: 'updatePageMarkers' });
+ }
+ });
+}
+
+/**
+ * Render bookmarks in popup
+ */
+function renderBookmarks() {
+ const listDiv = document.getElementById("bookmarkList");
+ const countDiv = document.getElementById("bookmarkCount");
+ 
+ getPageKey().then(pageKey => {
+ loadMarks().then(marks => {
+ const pageMarks = marks[pageKey] || {};
+ const bookmarkCount = Object.keys(pageMarks).length;
+ 
+ // Update count display
+ countDiv.textContent = bookmarkCount;
+ 
+ // Clear list
+ listDiv.innerHTML = "";
+ 
+ if (bookmarkCount === 0) {
+ listDiv.innerHTML = "<div style='text-align: center; color: #999; padding: 20px;'>No bookmarks for this page<br><small>Use Alt+Number (1-9) to save bookmarks</small></div>";
+ return;
+ }
+ 
+ // Sort bookmarks by scroll percentage for proper order
+ const sortedBookmarks = Object.entries(pageMarks)
+ .sort(([,a], [,b]) => {
+ const aPercent = a.scrollPercentage || 0;
+ const bPercent = b.scrollPercentage || 0;
+ return aPercent - bPercent;
+ });
+ 
+ // Render each bookmark
+ sortedBookmarks.forEach(([slot, data]) => {
+ const div = document.createElement("div");
+ div.className = "bookmark-item";
+ 
+ // Create clickable text element
+ const text = document.createElement("div");
+ text.className = "bookmark-text";
+ text.innerText = `${slot} ${data.title || ""}`;
+ 
+ // Jump to bookmark on click
+ text.onclick = () => jumpToBookmark(data);
+
+ // Create edit button
+ const editBtn = document.createElement("button");
+ editBtn.textContent = "✏";
+ editBtn.title = "Edit bookmark title";
+ editBtn.onclick = (e) => {
+ e.stopPropagation();
+ editBookmark(pageKey, slot, data.title);
+ };
+
+ // Create delete button
+ const delBtn = document.createElement("button");
+ delBtn.textContent = "🗑";
+ delBtn.title = "Delete bookmark";
+ delBtn.onclick = (e) => {
+ e.stopPropagation();
+ if (confirm("Are you sure you want to delete this bookmark?")) {
+ deleteBookmark(pageKey, slot);
+ }
+ };
+
+ // Assemble the bookmark item
+ div.appendChild(text);
+ div.appendChild(editBtn);
+ div.appendChild(delBtn);
+ listDiv.appendChild(div);
+ });
+ });
+ });
+}
+
+// Initialize popup
+document.addEventListener('DOMContentLoaded', () => {
+ renderBookmarks();
 });
